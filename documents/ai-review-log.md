@@ -728,3 +728,14 @@ Templates:
   - real run on a throwaway DB: `migrate` → 4 rows; `migrate alerts zero` → exit 0 (the table-absent guard); `migrate` again → 4 rows
   - `scripts/verify.sh` (2026-11-29): all 10 steps PASS, `VERIFY: PASSED`; `490 passed` (485 → 490), branch coverage 98%. Mutmut not rerun: source-row sync isn't one of the core-logic areas CLAUDE.md lists
 - Evidence: `manage.py shell -c "…SourceSetting.objects.values_list('key','enabled')…"` → `[]` on `WORLD_ALERT_DB=<scratchpad>/ui.sqlite3` after `migrate` + `seed`.
+
+### C-035 · README retrospective: the user's edits to the AI's draft
+- Date: 2026-11-29 · Phase: 5
+- AI output: the README §1.6 draft. "What worked" had 4 points. "What I'd do differently" had 5, among them "plan black-box and mutation testing before G3" and "walk through the UI as part of G3" as two separate points. The section ended with a "Time" paragraph (11:46–17:51 from commit times, a 37m build against a 3h15m estimate).
+- Caught by: human (review of the draft)
+- Problem: the draft missed one thing that worked, and it split one lesson in two. The user: "for what worked: I'd add starting with a manageable functionality set that can be levelled up; pls also remove the 'time' block, and you can combine the 'plan black-box...' and the 'UI walkthrough' as both are 'planning the testing ahead'"
+- Action: rewritten.
+  - added to "what worked": starting from a small, finishable MVP whose level-ups build on existing seams (D-018, P3 §4)
+  - merged the two testing points into one, "Plan the testing ahead, before G3": black-box, mutation and walkthrough tests all came after G3 and each found something
+  - the "Time" paragraph is removed
+- Evidence: `README.md` §1.6

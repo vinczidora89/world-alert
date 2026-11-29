@@ -4,7 +4,7 @@ _Overwritten each session. Last updated: 2026-11-29._
 
 ## Phase
 
-4: Build, **done, G3 passed with changes, plus test hardening (D-024)**. Build 2026-11-29 15:08–15:45; G3 and triage to 16:35; test hardening 16:40–17:50. `scripts/verify.sh` → `VERIFY: PASSED`. Committed as the "G3" milestone commit (`git log --grep "^G3:"`). **Paused at the user's request**; next: phase 5.
+5: Wrap-up, **in progress**. The fix from the UI walkthrough is committed (`390611d`, D-026, C-034). The full README is drafted: §1 process summary and retrospective (P7), §2 product (M5). Its claims were checked against code, tests and a demo run. Not committed yet.
 
 ## Done
 
@@ -40,11 +40,9 @@ _Overwritten each session. Last updated: 2026-11-29._
 
 ## Next
 
-1. Phase 5: full README (M5: setup, run, demo, verify, known limitations, the level-up path), noting:
-   - `SECURE_SSL_REDIRECT` behind a TLS proxy needs `SECURE_PROXY_SSL_HEADER` (C-029)
-   - the HSTS env settings (C-032)
-   - mutation testing is rerun by hand (CLAUDE.md)
-2. Tick `deliverables.md`; submission check = `scripts/verify.sh` + the README from a clean checkout, logged as a C-entry
+1. The user reviews the README, especially the retrospective §1.6 (its "what I'd do differently" points are the AI's reading of the logs)
+2. Commit the README
+3. Submission check: `scripts/verify.sh` plus the README setup/demo steps from a clean checkout; tick `deliverables.md`; check the logs against git history; log the result as C-035; final commit
 
 ## Open questions
 

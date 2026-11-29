@@ -1101,3 +1101,11 @@ Every prompt typed into Claude Code in this project, appended automatically by `
 > <status>failed</status>
 > <summary>Background command "Start Django dev server in background" failed with exit code 144</summary>
 > </task-notification>
+
+## 2026-11-29 19:39:56 UTC · session `88661549`
+
+> for what worked: I'd add starting with a manageable functionality set that can be levelled up; pls also remove the "time" block, and you can combine the "plan black-box..." and the "UI walkthrough" as both are "planning the testing ahead"
+
+## 2026-11-29 19:40:53 UTC · session `88661549`
+
+> yes pls
