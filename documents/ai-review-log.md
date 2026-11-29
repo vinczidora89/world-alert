@@ -196,3 +196,163 @@ Templates:
 - Budget after triage: 3h15m + G3 ~25m + R-002 ~15m + R-005 ~15m − single destination ~15m ≈ **3h55m**, against 3h build + 0.5h buffer + ~20m saved in phases 0–2. Roughly even; the merged cut order recovers ~45m.
 - Action: P2 (A9, §4), P3 (§4 Tier 0, cut order, design inputs), D-019 (amends D-013/A9, D-015, D-018).
 - Evidence: `jq` outputs and `grep` in this session's transcript; R-001–R-005 above.
+
+### C-014 · Checked the Django and OpenSpec facts before design; found OpenSpec telemetry
+- Date: 2026-11-29 · Phase: 3
+- AI output: D-016's "to verify" items (that Django's test runner captures mail in memory; current versions on Python 3.12), and the plan to run `openspec init`.
+- Caught by: run, `--help`, and reading the library source
+- Problem / results:
+  - confirmed: `uv run --python 3.12 --with django --with pytest-django` gives Python 3.12.11, **Django 6.1.3**, pytest-django 4.14.0. `django.test.utils.setup_test_environment` sets `settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"`. pytest-django has a `mailoutbox` fixture: the first lookup in `pytest_django.fixtures` found nothing, and it turned out to be defined in `pytest_django.plugin`. That first wrong lookup would have been a false negative.
+  - confirmed: `openspec init --help` has `--tools <all|none|ids>`. A dry run in a scratch repo showed that `--tools none` creates only `openspec/config.yaml` (schema `spec-driven`), `specs/` and `changes/archive/`. The schema templates are `proposal.md`, `design.md`, `spec.md`, `tasks.md` (`openspec schema which spec-driven`).
+  - **new finding:** OpenSpec prints "collects anonymous usage stats. Opt out: OPENSPEC_TELEMETRY=0". The scratch dry run ran before this was known, so it may have sent anonymous usage data (no project content). All later OpenSpec runs use `OPENSPEC_TELEMETRY=0`.
+- Action: accepted (versions pinned in design: Django 6.1.x, pytest-django 4.14.x, Python 3.12). `openspec init --tools none` run in the repo with telemetry off (D-020).
+- Evidence: command outputs in this session's transcript.
+
+### C-015 · Main-session check of the planner's OpenSpec draft: claims verified, three defects fixed
+- Date: 2026-11-29 · Phase: 3
+- AI output: The `planner` drafted `openspec/changes/add-world-alert-mvp/` (proposal, design, 5 spec deltas with 36 requirements and 69 scenarios, tasks), reported `validate --strict` passing, listed 17 gaps it had filled, and named two Django claims it had not verified.
+- Caught by: self (main session read `design.md` and `tasks.md` in full, grepped the specs) + run
+- Checks that confirmed the planner:
+  - `openspec validate add-world-alert-mvp --strict` → `Change 'add-world-alert-mvp' is valid`, exit 0 (re-run by the main session); scenario counts per spec match the report (15/15/19/9/11).
+  - USGS facts: `jq` on the evidence file: `us6000ue3p` M6.7 is the only feature ≥ 6.0; `us6000ue4w` is M5.5; `alert` is null ×14, green ×6.
+  - Planner's unverified Django claims, run against Django 6.1.3: a logged-in non-staff user gets `GET /admin/` → `302 /admin/login/?next=/admin/`; `LogoutView` gives `GET` → 405, `POST` → 200. Both claims hold.
+- Defects found and fixed in the change (validate re-run: valid):
+  1. **SSRF hole in the default config** (gap 8 in the planner's report): the local-insecure flag accepted `http://127.0.0.1`/`localhost` *without* the host being on the allowlist, and defaulted to on whenever DEBUG is on, with DEBUG defaulting to on. With default settings any user could aim a "Slack" alert at local services (e.g. `http://localhost:6379/`). Fixed: the allowlist applies in every configuration; the flag only allows `http` for a loopback host that is also allowlisted; the flag defaults to off regardless of DEBUG and is enabled only by the demo and tests. Added the scenario "Default settings reject loopback".
+  2. **Stale notifications on reactivation** (gap 6, which the planner flagged as a judgement call): notifications of inactive alerts stayed `pending` and would be sent late when the alert was reactivated. Fixed: a new terminal status `skipped`; scenario "Reactivation does not send stale notifications". The main session decided this as a minor call: stale alerts are worse than missed ones.
+  3. **Demo flushing the configured DB, and doing it inside pytest** (gap 5 and the planner's own concern): fixed by moving the logic into `run_demo()` (never flushes), which the E2E test calls directly. `manage.py demo` refuses a non-empty DB without `--reset`, and `scripts/demo.sh` uses a throwaway DB.
+- Gaps accepted as filled by the planner: 1–4, 7, 9–17. Gap 8's other hardening (no redirects, no userinfo, timeout) is kept: each is a few lines.
+- Open for G2: the spec is dense (69+ scenarios against the ~3h55m estimate); the reviewer should judge whether the task breakdown is realistic.
+- Evidence: commands and outputs in this session's transcript; diff of `openspec/changes/add-world-alert-mvp/` against the planner's version (G2 commit).
+
+### R-006 · G2 · Concurrent dispatch runs can send the same notification twice
+- Date: 2026-11-29
+- Severity: major
+- Where: `design.md` §3 entry-point table (CLI `ingest --loop N` and admin "ingest now" both call `dispatch()`), §7 dispatch pseudocode and "Transactions" bullet; §2 goal "Exactly-once notification records"
+- Finding: dispatch reads every `pending` row and sends it, with no claim or lock. The design itself gives two entry points that run `dispatch()`: the `--loop` process and the synchronous admin action (or two admins clicking it). If they overlap, both read the same `pending` notification and both send it, so the user gets a duplicate email or Slack post, and there are two `DeliveryAttempt`s with the same `attempt_no` (nothing makes that unique). The unique (alert, event) constraint protects the *record*, not the *delivery*. A6 was put in scope for exactly this reason ("polling makes duplicate sends certain otherwise"). §7 only discusses the crash case. `select_for_update` is no help: the SQLite backend ignores it (`DatabaseFeatures.has_select_for_update` = `False` in Django 6.1.3). Related: with the default deferred transactions, `transaction.atomic()` blocks in two processes can fail straight away with "database is locked" when a read turns into a write.
+- Evidence: `uv run --no-project --python 3.12 --with django==6.1.3` → `sqlite has_select_for_update: False`; `transaction_mode` is present in `django/db/backends/sqlite3/base.py`.
+- Suggested fix: claim each row before sending with a conditional update, e.g. `Notification.objects.filter(pk=n.pk, status="pending", attempts=n.attempts).update(attempts=F("attempts")+1)`, and send only if it returns 1. Accept and document that a crash after the claim loses that attempt (at-most-once per attempt). Add a scenario: "two dispatch calls over the same pending row → one send". Set SQLite `OPTIONS={"transaction_mode": "IMMEDIATE", "timeout": 20}`.
+- Triage: accepted → C-016
+
+### R-007 · G2 · The source error-isolation boundary is wrong for generator sources, and contradicts the spec on `last_run_at`
+- Date: 2026-11-29
+- Severity: major
+- Where: `design.md` §7 `ingest()` pseudocode lines "try: items = source.fetch() / except …: continue / for item in items: …"; `specs/event-ingestion` "Source failure isolation"; `design.md` §6 `fetch() -> Iterable[NormalisedEvent]`
+- Finding: (1) `fetch()` is typed `Iterable`, so a natural adapter is a generator (`yield` per feature). A generator call raises nothing, and errors only surface during `for item in items`, which is *outside* the `try`. A malformed fixture item, a mapping `KeyError` or a live-USGS network or parse error would then abort the whole `ingest()`, other sources included, and kill the `--loop` process on a transient USGS outage. The design doesn't say whether `--loop` survives exceptions at all. (2) On failure the pseudocode `continue`s before `setting.last_run_at = now`, but the spec scenario "One source raises" requires "its last run time is updated". As written, a coder following the design fails the spec. (3) `ingest(sources=...)` with an explicit list bypasses the `enabled` check ("sources or enabled registered sources"), so the admin "ingest now" on a disabled source ingests it. That contradicts "Ingest SHALL skip disabled sources".
+- Evidence: scratch run: calling a generator that raises at its first `next()` → "generator call raised nothing; error would surface during iteration". Spec `event-ingestion/spec.md:84` against `design.md` §7 line "except Exception as e: setting.last_error = …; continue".
+- Suggested fix: wrap fetch plus iteration per source (or `items = list(source.fetch())` inside the `try`); set `last_run_at` in a `finally`; make `--loop` catch and log per-iteration exceptions; filter explicit sources by `enabled` too, or state that "ingest now" overrides it. Add a scenario with a source that raises mid-iteration.
+- Triage: accepted → C-016
+
+### R-008 · G2 · A plain `is_staff` admin sees an empty admin; the "Staff user allowed" scenario fails as written
+- Date: 2026-11-29
+- Severity: minor
+- Where: `design.md` §4 (`User`: `is_staff` = admin role), §9 "Access"; `tasks.md` 1.4 ("`admin` (staff)"); `specs/admin-console` "Staff user allowed"
+- Finding: `AdminSite.has_permission` only checks `is_active and is_staff`, but the index and every changelist also need model permissions (`has_module_perms`, `has_view_permission`). A staff user with no permissions gets a 200 with "You don't have permission to view or edit anything" and a 403 on the changelists. The spec expects the index to list all seven models, and the seed creates `admin` only as "staff". Either the seed makes a superuser (and the design should say "admin = superuser"), or a group with explicit permissions is needed. The design doesn't say which.
+- Evidence: scratch Django 6.1.3 project: `staff 200 Users link: False | no-perm msg: True | user list: 403`; `su 200 Users link: True | … | user list: 200`.
+- Suggested fix: define admin = `is_staff` + `is_superuser` in A13/design §4 (simplest for one internal role), seed accordingly, and keep the non-staff denial test.
+- Triage: accepted → C-016
+
+### R-009 · G2 · Masking coverage relies on `__str__`, which the design doesn't specify
+- Date: 2026-11-29
+- Severity: minor
+- Where: `design.md` §8 "Masking" row, §9 admin table; `specs/admin-console` "Masked destinations in the admin" (only the alert *list* is tested)
+- Finding: the Django admin renders related objects with `str(obj)`: the `alert` FK on the read-only Notification detail page, the `notification` FK on DeliveryAttempt, the delete-confirmation pages (deleting a user lists cascaded alerts), and the `LogEntry.object_repr` written on every admin change or action, shown in "Recent actions". If `Alert.__str__` (or `Notification.__str__`) includes `destination`, which is a natural default, the raw webhook URL leaks on exactly the pages the requirement says are masked, and is also persisted in `django_admin_log`. Neither the design nor the tasks pin `__str__`, and the only scenario checks the alert changelist.
+- Evidence: `grep -n '__str__' openspec/changes/add-world-alert-mvp/**` → no matches; requirement text: "including alert, notification and delivery-attempt lists and detail pages".
+- Suggested fix: specify `Alert.__str__` = `f"{user} · {category} · {channel} · {masked}"` (or no destination at all), keep `destination` out of `search_fields` and all admin `fields`, and extend the scenario to the Notification and DeliveryAttempt detail pages plus the admin log after a deactivate action.
+- Triage: accepted → C-016
+
+### R-010 · G2 · "Opener without redirect handling" is not what `urllib.request.build_opener()` gives
+- Date: 2026-11-29
+- Severity: minor
+- Where: `design.md` §6 Slack row ("opener without redirect handling"), §8 "Redirects"
+- Finding: `build_opener()` always installs `HTTPRedirectHandler`, unless a subclass of it is passed in. A coder who reads "opener without redirect handling" and calls `build_opener()` (or `urlopen`) gets redirects followed, which is the SSRF bypass the row is meant to close. The redirect scenario would catch it, but only if the mock really redirects to a second listener and the test checks that listener got nothing.
+- Evidence: scratch run: `build_opener() handlers: [... 'HTTPRedirectHandler', ...]`.
+- Suggested fix: state the mechanism: `build_opener(NoRedirect)`, where `class NoRedirect(HTTPRedirectHandler): def redirect_request(self, *a, **k): return None` (the 3xx then raises `HTTPError` → failed attempt). The redirect test uses a second mock and asserts it received 0 requests.
+- Triage: accepted → C-016
+
+### R-011 · G2 · Demo/E2E and seeded-rule testability gaps
+- Date: 2026-11-29
+- Severity: minor
+- Where: `design.md` §11 Demo ("The command enables the local-insecure setting … for its own process only"), E2E row; `tasks.md` 1.3, 7.1, 7.2; §5 "Each fixture file contains at least one item per severity level"
+- Finding: (1) The settings override lives in the `demo` *wrapper*, but the E2E test calls `run_demo()` directly. Dispatch re-validates destinations (§8), so without the override every Slack notification to the mock becomes a failed "invalid destination" attempt, and the asserted mock payload count fails. Tasks 7.2 doesn't mention the override. (2) Task 1.3 has the data migration call `seed_default_rules()`. If that helper imports `alerts.models` directly instead of taking `apps.get_model(...)`, the migration breaks as soon as the model changes. (3) Any test that uses `transactional_db` (or `TransactionTestCase`) flushes the tables afterwards, deleting the migration-seeded rules for later tests in the same session, so the matching tests turn order-dependent. (4) The recorded USGS file has no severity-4 event (max M6.7), so the "at least one item per severity level" statement is false for it, and the 7.0 case in the "USGS magnitude" scenario needs a synthetic feature.
+- Evidence: `jq` over the evidence file: max mag 6.7, 1 feature ≥ 6.0; design §8 "Validation runs … again in dispatch before each send".
+- Suggested fix: apply the override inside `run_demo()` (`override_settings` context, parameterised by the mock port) or as a required fixture named in 7.2; make it `seed_default_rules(ImportanceRule=None)` with the migration passing the historical model; add a rules fixture in `conftest.py` instead of relying on migration state; reword §5 to cover the three JSON fixtures only.
+- Triage: accepted → C-016 (the flush/re-seed parts later made moot by S4, C-017)
+
+### R-012 · G2 · The cut order misses downstream dependencies, and README work is in the build budget
+- Date: 2026-11-29
+- Severity: minor
+- Where: `design.md` §13; `tasks.md` 3.4, 6.5, 7.1–7.3
+- Finding: §13 maps each cut to one or two tasks, but several cuts also break other tasks. Cut 6 (revision re-evaluation) and cut 7 (USGS adapter) break demo step 6 and the E2E assertion "step 6 reports 2 new notifications" (7.1/7.2). Cut 7 also breaks the "Ingest now on fixtures" scenario (6.5, it uses `usgs`) and the `usgs-revised.geojson` revision tests in 3.4. Cut 2 (retry) changes the "Three failures" and "Recovery" scenarios but also the meaning of `pending` after a failure, which 4.4 must then set to `failed`. If a cut is applied under time pressure, these hidden edits cost the very minutes it was meant to save. Separately, task 7.3 (README, "verify each README command … from a clean checkout") is phase-5 work (M5/P7) and the submission check, now counted inside the zero-margin build estimate (≈3h55m against ~3h50m, C-013). Tasks sum: 25+30+45+45+20+20+25 = 210m + G3 25m.
+- Evidence: `tasks.md` 7.2 text; `admin-console/spec.md:71`; C-013 budget line.
+- Suggested fix: extend the §13 "Tasks affected" column (6 → 3.4, 7.1 step 6, 7.2; 7 → 2.3, 2.4, 3.4, 6.5, 7.1, 7.2). Make demo step 6 conditional, or re-base the revision demo on a fixture source. Move the README out of the build to phase 5 (keep only a stub in 7.3).
+- Triage: accepted → C-016
+
+### R-013 · G2 · Deleting an alert or user silently erases the admin delivery log
+- Date: 2026-11-29
+- Severity: minor
+- Where: `design.md` §4 (`Notification.alert` FK, `DeliveryAttempt.notification` FK, no `on_delete` stated); §10 user delete; D-011 ("the delivery log with failures")
+- Finding: `on_delete` isn't specified anywhere. The default choice, `CASCADE`, means a user deleting their alert (task 5.3) also deletes its notifications and every `DeliveryAttempt`, so the failure history the admin is meant to observe disappears, and users can wipe it themselves. `PROTECT` would instead make delete fail for any alert that has ever been notified.
+- Evidence: `grep -n on_delete openspec/changes/add-world-alert-mvp/**` → no matches.
+- Suggested fix: decide explicitly. The cheapest consistent option: the user "delete" deactivates the alert (soft delete, hidden from the user list), and FKs use `PROTECT`. Or accept `CASCADE` and record it in §12 Risks.
+- Triage: accepted → C-016 as a soft delete; then simplified to "no delete, on/off toggle" (S1, C-017), with the concern still met
+
+### R-014 · G2 · The category subscription is hard-wired in `evaluate()`, outside the stage list; importance has no seam
+- Date: 2026-11-29
+- Severity: later
+- Where: `design.md` §7 `alerts = Alert.objects.filter(category=event.category)  # candidate set`; §7 "L7 swaps the importance function"; proposal "the MVP stage is 'active alerts of active users for the category'"
+- Finding: the D-009 addendum says "Don't wire 'category → subscribers' straight into the matching code". The design does exactly that for the candidate set, and only `active_alerts_of_active_users` is a stage. The proposal says the stage includes the category, so the two documents disagree. It works for L2 (filters narrow the set further). But a later "all categories" or multi-category alert would need a core edit, and "L7 swaps the importance function" has no named function to swap (importance is inline).
+- Evidence: quoted lines above; D-009 addendum, last bullet.
+- Suggested fix: start from `Alert.objects.all()` and make `category_subscription` the first stage; extract `is_important(event) -> bool` as a module-level function. A few lines, no new tests needed beyond the existing ones.
+- Triage: accepted now (costs nothing) → C-016
+
+**G2 verdict: APPROVE WITH CHANGES.** The design matches D-009–D-022, the channel and source seams are real, and the SSRF, `skipped` and demo fixes from C-015 are correct. Fix R-006 (duplicate sends under concurrent dispatch) and R-007 (error-isolation boundary, and its contradiction with the spec) in `design.md`/specs before coding. R-008 to R-013 are cheap clarifications for the design and tasks. R-014 is optional.
+
+### C-016 · Triage of the G2 review (R-006–R-014)
+- Date: 2026-11-29 · Phase: 3
+- AI output: The G2 reviewer's findings R-006–R-014, verdict APPROVE WITH CHANGES.
+- Caught by: reviewer. The main session reproduced the runnable claims before triage (Django 6.1.3, scratch project):
+  - R-006: `connection.features.has_select_for_update` → `False` on SQLite; `transaction_mode` is accepted by the sqlite3 backend (`transaction_modes = frozenset(["DEFERRED", "EXCLUSIVE", "IMMEDIATE"])` in its source). My first check of this, via `get_connection_params()`, printed `n/a`: the wrong place to look, and a false negative, like the `mailoutbox` lookup in C-014.
+  - R-007: a generator that raises after yielding is not caught by a `try` around the call; the error comes during iteration (stdlib run).
+  - R-008: a staff-only user gets `GET /admin/auth/user/` → 403; a superuser gets 200.
+  - R-010: `build_opener()` includes an `HTTPRedirectHandler`; `build_opener(NoRedirect)` replaces it.
+  - The reviewer's count of 71 scenarios (not 69) is right: C-015 quoted the planner's count from before the main session added 2 scenarios.
+- Triage (proposed by the main session; the user approved all calls on 2026-11-29): all 9 accepted.
+  - R-006: claim with a conditional `UPDATE pending → sending`, plus SQLite `IMMEDIATE`. A crashed mid-send leaves `sending` (at-most-once), visible in the admin.
+  - R-007: the try covers fetch and iteration, `last_run_at` is always set, disabled sources are skipped even when passed explicitly.
+  - R-008: the seeded admin is a superuser.
+  - R-009: `__str__` never contains the destination, plus a related-object scenario.
+  - R-010: the `NoRedirect` handler is named in the design.
+  - R-011: the demo function applies its own Slack override, historical model in the data migration, a `default_rules` fixture, a synthetic M ≥ 7 test.
+  - R-012: cut dependencies documented, README stub only (the full README moves to phase 5).
+  - R-013: a soft delete (simplified in C-017).
+  - R-014: the category filter is a relevance stage; importance is a replaceable function.
+- Action: `design.md`, 5 spec files, `tasks.md` and `proposal.md` updated; `openspec validate --strict` valid (76 scenarios).
+- Evidence: verification outputs in this session's transcript.
+
+### C-017 · User-requested simplification pass: seven planned complications removed
+- Date: 2026-11-29 · Phase: 3
+- AI output: The G2-triaged change. Several complications came from review rounds, including the main session's own fixes (C-015).
+- Caught by: human. After G2 triage, the user asked for a check of "anything that adds extra complexity that is not required by the first level of functionality … or any places where a simplification wouldn't cost functionality but would make the process faster".
+- Problem: Each review fix was locally sensible, but together they had grown the build. Found:
+  - S1: a soft delete (`deleted_at`, filters in 4 places) where an on/off toggle does the same job
+  - S2: the local-insecure flag had become redundant after C-015's own fix, since the allowlist alone decides
+  - S3: custom admin activate/deactivate actions where Django's built-in editable fields suffice
+  - S4: demo `--reset`/flush/re-seed logic (the main session's own C-015 fix) where a throwaway DB per run removes the need
+  - S5: re-validation before every send, defending a case that only arises when an operator narrows the allowlist
+  - S6: an `ingest --no-dispatch` flag with no user-facing purpose
+  - S7: rule add/delete in the admin, which only creates the "missing rule" state
+- Kept, with reasons stated to the user: the dispatch claim (R-006), `skipped`, Slack hardening, the email domain check, masking, revision re-evaluation, the USGS adapter, the live flag (the user's compromise, D-015), "ingest now".
+- Action: applied all seven (user approved). S1 and S3 partly reverse accepted G2 fixes (R-013's soft delete, the action-based toggles); the concerns behind them are still met (nothing is ever hard-deleted, and the delivery chain uses `PROTECT`). Recorded as D-023. `openspec validate --strict` valid.
+- Self-correction: the main session had claimed the pass would remove "about 8 spec scenarios"; the real count went 76 → 75, because most edits replaced scenarios rather than removing them, and S7 added one. The estimated time saving (~40m) comes from less code and fewer code paths per feature, not from fewer scenarios. Like every estimate here, it is unverified until the build.
+- Evidence: the leftover grep shows only the intended explanatory notes; validate output and scenario counts in this session's transcript.
+
+### C-018 · The pre-commit scrubber blocked the G2 commit on test placeholders; allowlist narrowed to reserved domains
+- Date: 2026-11-29 · Phase: 3
+- AI output: `scripts/scrub.py` (D-002), in its first contact with spec files that contain deliberate fake test values.
+- Caught by: run (the pre-commit hook blocked the G2 commit: `scrub: 12 item(s) found`)
+- Problem: All 12 were test values in the specs and the design's security table: look-alike emails (`ana@sub.example.com`, an `example.com` look-alike under the real TLD `.evil.io`, and an address on `gmail.com`), the userinfo trick `hooks.slack.com@evil.example`, and the placeholder `https://hooks.slack.com/services/T000/B000/XXXXabcd`. `--fix` would have redacted them and broken the scenarios. The user chose to teach the scrubber about placeholders rather than rewrite the specs.
+- Action: fixed.
+  - The email allowlist now covers the domains reserved for documentation and tests (RFC 2606 / RFC 6761): `example.com/.net/.org` with subdomains, and the TLDs `.example`, `.test`, `.invalid`.
+  - Slack webhooks with all-zero ids (`T0…/B0…`) are treated as placeholders.
+  - **Deliberately not allowlisted:** `gmail.com` and other real provider domains. The user's own address is on a real provider domain, so allowing it would defeat the guard. The two test values on real domains were changed to reserved look-alikes with the same test meaning: the `gmail.com` address → `ana@other.example`, the `.evil.io` look-alike → `ana@example.com.evil.example`. (Even this entry first quoted the old addresses verbatim, and the pre-commit hook blocked the G2 commit a second time. Reworded instead of allowlisted: the guard worked as intended.) This is a small deviation from "only teach the scrubber", reported to the user.
+- Evidence: a scratch fixture with 4 must-flag lines (a real-domain email, a look-alike on a real TLD, a real-format Slack webhook, a near-placeholder `T000X`) and 3 allowed lines → `scrub: 4 item(s) found`, exactly the 4 must-flag lines. `scrub.py --check openspec documents prompts` → 0; `openspec validate --strict` → valid.

@@ -18,8 +18,13 @@ from pathlib import Path
 HOME = os.path.expanduser("~")
 HOME_DASHED = HOME.replace("/", "-")  # as used in ~/.claude/projects/<dir>
 
+# Allowed: known service addresses, and domains reserved for documentation/tests
+# (RFC 2606 / RFC 6761): example.com/.net/.org incl. subdomains, and the TLDs
+# .example, .test, .invalid. Real provider domains (e.g. gmail.com) are never allowed.
 EMAIL_ALLOW = re.compile(
-    r"^(noreply@anthropic\.com|git@github\.com|.*@example\.(com|org)|.*@users\.noreply\.github\.com)$",
+    r"^(noreply@anthropic\.com|git@github\.com|.*@users\.noreply\.github\.com"
+    r"|.*@([a-z0-9\-]+\.)*example\.(com|net|org)"
+    r"|.*@([a-z0-9\-]+\.)*[a-z0-9\-]+\.(example|test|invalid))$",
     re.I,
 )
 
@@ -29,7 +34,8 @@ PATTERNS = [
     ("anthropic-key", re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}"), "[REDACTED_API_KEY]"),
     ("openai-key", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_\-]{20,}"), "[REDACTED_API_KEY]"),
     ("slack-token", re.compile(r"\bxox[abposr]-[A-Za-z0-9\-]{10,}"), "[REDACTED_SLACK_TOKEN]"),
-    ("slack-webhook", re.compile(r"https://hooks\.slack\.com/services/[A-Za-z0-9/_\-]+"), "https://hooks.slack.com/services/[REDACTED]"),
+    # All-zero workspace/bot ids (T000…/B000…) are documentation placeholders, not secrets.
+    ("slack-webhook", re.compile(r"https://hooks\.slack\.com/services/(?!T0+/B0+/)[A-Za-z0-9/_\-]+"), "https://hooks.slack.com/services/[REDACTED]"),
     ("aws-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
     ("github-token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{20,})"), "[REDACTED_GITHUB_TOKEN]"),
     ("assigned-secret", re.compile(

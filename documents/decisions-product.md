@@ -149,3 +149,38 @@ Template:
 - Why: (1) saves real time with no user-facing loss; (2) SSRF and credential exposure are basic security issues that G3 would rightly flag, and cheap now; (3) the only real source would otherwise have a known correctness bug; (4)(5) one honest budget and one cut list.
 - Revisit if: the build runs over. Follow the cut order; anything beyond it goes to the user.
 - Decided by: reviewer findings, triaged by AI, approved by user
+
+## D-021 · Importance rules measure severity on a 4-level scale
+- Date: 2026-11-29 · Phase: 3 · Status: accepted
+- Context: R-003: a rule mustn't depend on a source-specific field when a category has more than one source. Options in `planning/03-design-outline.md` §2.
+- Options: (a) 4-level scale (minor/moderate/severe/extreme, names after CAP severity) that each source adapter maps onto / (b) a universal 0–100 score / (c) typed rule fields per category (min magnitude, min % move, …)
+- Decision: (a). An `ImportanceRule` per category = `min_severity` (1–4), seeded at 3 (severe). The mappings (USGS magnitude, disaster-fixture alert level, market % move, news-fixture priority) are in the adapters and documented in `design.md`. A missing or disabled rule fails closed.
+- Why: every category works the same way, a new source only needs a mapping, and it is easy for admins to understand. (b) is arbitrary; (c) couples rules to source fields and breaks for non-quake disasters.
+- Accepted limits: admins pick a level, not a raw threshold; MVP news importance is only the fixture's `priority` field (real news importance: L4/L7).
+- Revisit if: admins need finer control. Then make the level thresholds admin-editable per source, or add typed personal filters (L2).
+- Decided by: AI proposal accepted by user
+
+## D-022 · Delivery retries happen across dispatch runs
+- Date: 2026-11-29 · Phase: 3 · Status: accepted
+- Context: A8 calls for a small retry. Outline §6.
+- Options: (a) a failed notification stays `pending` and the next dispatch run retries, up to `max_attempts` = 3, then `failed` / (b) immediate retries with sleeps inside one run
+- Decision: (a).
+- Why: no blocking sleeps; it fits the DB hand-off (D-017); each attempt is a `DeliveryAttempt` row the admin can see. Immediate retries mostly hit the same outage.
+- Revisit if: delivery latency after a transient failure matters (then backoff in a worker, L6).
+- Decided by: AI proposal accepted by user
+
+## D-023 · MVP simplifications S1–S7 after G2
+- Date: 2026-11-29 · Phase: 3 · Status: accepted (amends D-019 cut 4; refines the G2 triage, C-016)
+- Context: The user asked for a pass over the triaged OpenSpec change for complexity not needed by the first level of functionality (C-017).
+- Options: keep the change as triaged / apply each simplification that costs no functionality
+- Decision:
+  - S1: no alert deletion anywhere; users switch alerts on/off (cut 4 becomes "user-UI on/off toggle")
+  - S2: no local-insecure flag; `http` only for an allowlisted loopback host
+  - S3: built-in admin editing (`list_editable`, the user form's `is_active`) instead of custom toggle actions
+  - S4: the demo runs on a throwaway DB via `scripts/demo.sh`; the command refuses a non-empty DB and never flushes
+  - S5: no re-validation before each send
+  - S6: no `--no-dispatch` flag
+  - S7: exactly 3 fixed importance rules; no add/delete in the admin
+- Why: same user-visible functionality, fewer fields, settings and code paths. The estimate drops from ≈3h55m to ≈3h15m (unverified), which leaves a margin against ~3h50m available.
+- Revisit if: users need real deletion (privacy) → add a soft delete; operators change the allowlist on a live system → add re-validation before send (S5 as a level-up).
+- Decided by: user (asked for the pass, approved all seven); AI (identified the items)

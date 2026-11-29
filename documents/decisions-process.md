@@ -142,3 +142,12 @@ Template:
 - Why: Each file reads at one level. Separate prefixes would have broken every existing reference in CLAUDE.md, the review log, P2 and `deliverables.md`. The cost of shared numbering is checking both files for the next free number, which is noted in both headers.
 - Revisit if: a decision clearly belongs to both levels. Put it where it is mainly applied and cross-link it from the other file.
 - Decided by: user (split); AI (shared numbering, to keep references valid)
+
+## D-020 · OpenSpec initialised without tool integrations, telemetry off
+- Date: 2026-11-29 · Phase: 3 · Status: accepted
+- Context: `openspec init` can install slash commands and skills for coding agents (`--tools`), and the CLI collects anonymous usage stats by default (C-014).
+- Options: `--tools claude` (OpenSpec skills/commands in `.claude/`) / `--tools none` (CLI and files only)
+- Decision: `--tools none`, with `OPENSPEC_TELEMETRY=0` on every OpenSpec command.
+- Why: consistent with D-008 (no extra skills). The agents only need the files and `openspec validate`, and CLAUDE.md already defines the workflow. Telemetry is off because the project rules say no project details go to outside services without the user asking.
+- Revisit if: the coder struggles with the OpenSpec file format. Then add `--tools claude` for its templates.
+- Decided by: AI (minor), consistent with D-008

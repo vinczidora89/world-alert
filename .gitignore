@@ -1,2 +1,4 @@
 .idea/
 documents/fullTask.md
+__pycache__/
+*.pyc

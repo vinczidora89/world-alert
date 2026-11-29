@@ -44,8 +44,8 @@ Scope gets detailed in P3 and fixed at G1. This is the minimum shape:
 
 | ID | Deliverable | Location | Phase | Status |
 |---|---|---|---|---|
-| M1 | Architecture and data model: event sources, the "importance" / matching model, the channel abstraction (how a new channel is added), admin scope | `openspec/changes/<mvp>/design.md` (single source, no duplicate doc) | 3 | todo |
-| M2 | OpenSpec spec and change proposal (one change, two at most) | `openspec/` | 3–4 | todo |
+| M1 | Architecture and data model: event sources, the "importance" / matching model, the channel abstraction (how a new channel is added), admin scope | `openspec/changes/add-world-alert-mvp/design.md` (single source, no duplicate doc) | 3 | done, G2 passed (C-015–C-017, D-021–D-023) |
+| M2 | OpenSpec spec and change proposal (one change, two at most) | `openspec/changes/add-world-alert-mvp/` | 3–4 | specs + tasks done; implementation in phase 4 |
 | M3 | Working MVP (Tier 0 F1–F7, D-018/D-019): users define alerts; events come in from at least one source (fixture/replay at minimum); matching; delivery via email **and** Slack through a shared channel interface; an admin view | `src/` (TBD) | 4 | todo |
 | M4 | Tests and a verification loop: automated tests plus one end-to-end demo command (event in, rule matched, notification out on both channels), runnable offline | `tests/`, `scripts/demo*` | 4 | todo |
 | M5 | README: setup, run, demo, known limitations, "what I'd do next" (the level-up path from P3) | `README.md` | 5 | todo |
