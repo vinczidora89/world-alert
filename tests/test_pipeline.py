@@ -74,7 +74,7 @@ def test_recorded_usgs_ingests_fully():
 
 
 def test_disabled_source_skipped_others_ingested():
-    SourceSetting.objects.create(key="fixture_news", enabled=False)
+    SourceSetting.objects.filter(key="fixture_news").update(enabled=False)
     report = ingest()
     assert not Event.objects.filter(source="fixture_news").exists()
     assert Event.objects.filter(source="fixture_disasters").exists()
@@ -82,13 +82,14 @@ def test_disabled_source_skipped_others_ingested():
 
 
 def test_explicit_disabled_source_still_skipped():
-    SourceSetting.objects.create(key="usgs", enabled=False)
+    SourceSetting.objects.filter(key="usgs").update(enabled=False)
     report = ingest([UsgsSource()])
     assert not Event.objects.filter(source="usgs").exists()
     assert report.skipped == ["usgs"]
 
 
 def test_new_source_gets_setting():
+    SourceSetting.objects.filter(key="fixture_news").delete()  # e.g. a source registered after migrate
     assert not SourceSetting.objects.filter(key="fixture_news").exists()
     ingest([FixtureNewsSource()])
     assert SourceSetting.objects.get(key="fixture_news").enabled is True

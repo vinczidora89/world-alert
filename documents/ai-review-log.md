@@ -714,3 +714,17 @@ Templates:
 - Test hardening totals (C-028–C-033), 184 → 485 tests:
   - **real bugs fixed:** 4 from the gap tests, 2 spec violations from the black-box tests, 1 vacuous security test, 5 assertion gaps and 2 latent defects from mutation testing, 1 user-facing message, 1 over-strict main-session change
   - **spec drift fixed:** 5 post-G3 behaviours were added to the spec
+
+### C-034 · Fresh install: the admin "Ingest now" action has no rows to act on until a CLI ingest has run
+- Date: 2026-11-29 · Phase: 5
+- AI output: the phase-4 build. `SourceSetting` rows are only created inside `ingest()` (`alerts/pipeline.py:106–108`), and neither `migrate` nor `seed` creates them.
+- Caught by: run (the main session set up the app for a manual UI walkthrough on a throwaway DB: after `migrate` + `seed`, `SourceSetting.objects` was `[]` while the 3 importance rules were present)
+- Problem: on a fresh install the admin "Source settings" page is empty, so an admin can't trigger the first ingest from the UI or disable a source before it first runs. Tests and `demo.sh` call `ingest()` directly, so neither saw it.
+- Action: fixed (user: "pls fix the empty source settings"). It was also a deviation from the design: `design.md` §3 (component table) already said source settings "come from a data migration / registry sync", but the build only synced inside `ingest()`. The mechanism is a `post_migrate` sync (D-026): `alerts/apps.py` `_sync_source_settings` → `pipeline.sync_source_settings()`, which `ingest()` now also uses.
+  - spec scenario "Sources listed on a fresh install" added (admin-console); design §4 row updated
+  - 5 tests had created rows themselves with `create(key=…)` and would now hit the unique key: switched to `filter().update()` / `get_or_create`. `test_new_source_gets_setting` now deletes the row first, to model a source registered after migrate
+  - new `tests/test_source_settings_sync.py` (5 tests): rows after migrate, migrate keeps an admin's `enabled=False`, a late-registered source gets a row, a missing table is skipped, the admin changelist lists the sources
+  - negative check: with the `post_migrate.connect` line disabled, 3 of the 5 new tests fail (the 2 that call the handler directly pass, as expected); restored afterwards
+  - real run on a throwaway DB: `migrate` → 4 rows; `migrate alerts zero` → exit 0 (the table-absent guard); `migrate` again → 4 rows
+  - `scripts/verify.sh` (2026-11-29): all 10 steps PASS, `VERIFY: PASSED`; `490 passed` (485 → 490), branch coverage 98%. Mutmut not rerun: source-row sync isn't one of the core-logic areas CLAUDE.md lists
+- Evidence: `manage.py shell -c "…SourceSetting.objects.values_list('key','enabled')…"` → `[]` on `WORLD_ALERT_DB=<scratchpad>/ui.sqlite3` after `migrate` + `seed`.

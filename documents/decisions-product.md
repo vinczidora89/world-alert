@@ -199,3 +199,16 @@ Template:
 - Why: (b) fixes the real-data failure mode with a small change and leaves the Source protocol's shape (one `fetch()`) unchanged. (c) is cleaner but changes every adapter and the plugin contract. (a) leaves a known way for a feed to stop updating silently. The per-item storage `try` also covers the C-021 concern (a concurrent insert of the same new event aborting the rest of that source's run).
 - Revisit if: third-party sources become common. Then move to (c), so that per-item isolation doesn't depend on each adapter's discipline.
 - Decided by: user (chose per-item isolation); AI (the mechanism)
+
+## D-026 · SourceSetting rows are created on every `migrate` (post_migrate registry sync)
+- Date: 2026-11-29 · Phase: 5 · Status: accepted (implements design §3 "registry sync"; C-034)
+- Context: on a fresh install the admin "Source settings" list stayed empty until a CLI ingest had run, because rows were only created inside `ingest()`. So staff couldn't run "ingest now" or disable a source before its first run. Found in the manual UI walkthrough (C-034).
+- Options:
+  - (a) README note: "run `manage.py ingest` once first"
+  - (b) create the rows in `manage.py seed`: dev-only, and refused with DEBUG off unless passwords are set, so a production install would still be empty
+  - (c) a data migration like the importance rules: freezes the key list at migration time, so every new source would need a migration, against the registry design (sources are code, D-015)
+  - (d) a `post_migrate` handler that syncs a row for each registered source (`get_or_create`), the way Django creates permissions and content types
+- Decision: (d). Idempotent; never changes an existing row's `enabled`; skipped when the table is absent (`migrate alerts zero`). `ingest()` keeps its own sync, for sources registered after the last migrate.
+- Why: it works on every install path (dev, prod, tests), needs no extra step, and picks up new sources without a migration. (a) leaves a sharp edge; (b) and (c) are covered above.
+- Revisit if: sources become runtime-configurable (DB-defined rather than code). Then rows would be created when a source is added.
+- Decided by: user (asked for the fix); AI (the mechanism)

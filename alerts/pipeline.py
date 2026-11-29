@@ -101,11 +101,20 @@ def _upsert(source, item, report: IngestReport) -> None:
             report.notifications += evaluate(event)
 
 
+def sync_source_settings(using="default") -> None:
+    """Ensure a SourceSetting row exists for every registered source key (design §4). Idempotent.
+
+    Called after every `migrate` (post_migrate, D-026) so the admin lists sources on a fresh install,
+    and at the start of `ingest()` for sources registered since.
+    """
+    for registered in all_sources():
+        SourceSetting.objects.using(using).get_or_create(key=registered.key)
+
+
 def ingest(sources=None) -> IngestReport:
     report = IngestReport()
     # Sync a SourceSetting row for every registered key, even when an explicit list is given (design §4/§7).
-    for registered in all_sources():
-        SourceSetting.objects.get_or_create(key=registered.key)
+    sync_source_settings()
     sources = list(all_sources() if sources is None else sources)
     for source in sources:
         setting, _ = SourceSetting.objects.get_or_create(key=source.key)

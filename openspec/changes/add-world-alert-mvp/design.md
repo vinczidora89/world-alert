@@ -59,7 +59,7 @@ Why A2 (D-017): deterministic, no broker. Dispatch only reads `pending` rows, so
 | `User` (django.contrib.auth) | `is_staff` (admin role), `is_active` | A13 |
 | `Category` | `TextChoices`: `news`, `markets`, `disasters` | Fixed in code: sources are code |
 | `Severity` | `IntegerChoices`: 1 MINOR, 2 MODERATE, 3 SEVERE, 4 EXTREME | §5 |
-| `SourceSetting` | `key` (unique), `enabled` (default True), `last_run_at`, `last_error` (text, blank) | Rows created for every registered key at the start of `ingest()` (`get_or_create`) |
+| `SourceSetting` | `key` (unique), `enabled` (default True), `last_run_at`, `last_error` (text, blank) | Rows created for every registered key after every `migrate` (`post_migrate`, D-026) and at the start of `ingest()` (`get_or_create`) |
 | `Event` | `source`, `external_id`, `category`, `title`, `summary`, `url`, `occurred_at` (aware UTC), `severity`, `raw` (JSON), `first_seen_at`, `updated_at` | `UniqueConstraint(source, external_id)`; index on `(category, severity)` |
 | `ImportanceRule` | `category` (unique), `min_severity` (Severity choices), `enabled`, `updated_by` (FK User, null), `updated_at` | Seeded by data migration: 3 rows, min 3, enabled |
 | `Alert` | `user` (FK, `PROTECT`), `category`, `channel` (registry key, `CharField`), `destination`, `active` (default True), `created_at` | One destination per alert (D-019). Alerts are **never deleted**: users and admins switch `active` off, so delivery history is always kept (R-013, simplified by S1, C-017). `__str__` = `Alert #<id> · <username> · <category> · <channel>`, **never the destination** (R-009). `channel` choices are set on the *form* from the registry, not on the model field, so registering a channel needs no migration |

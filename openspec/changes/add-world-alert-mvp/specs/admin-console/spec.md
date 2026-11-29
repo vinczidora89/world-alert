@@ -50,6 +50,10 @@ Staff SHALL be able to activate and deactivate users (the user form's active fla
 - **WHEN** a staff user unticks `enabled` for the `fixture_markets` source setting, saves, and ingest runs
 - **THEN** no market events are ingested
 
+#### Scenario: Sources listed on a fresh install
+- **WHEN** the database has just been migrated and no ingest has run yet
+- **THEN** the source-setting list shows one enabled row per registered source, so staff can disable a source or run "ingest now" before the first ingest
+
 ### Requirement: Importance rule editing
 Staff SHALL be able to edit each category's rule (minimum severity 1–4, enabled flag). Edits SHALL record the editing user and time and apply to events evaluated afterwards.
 

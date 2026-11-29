@@ -36,6 +36,8 @@ _Overwritten each session. Last updated: 2026-11-29._
 - Tests 184 → 485, branch coverage 96% → 98%
 - Milestone commit "G3": build + G3 + test hardening (pre-commit scrubber: 0 findings)
 
+- Phase 5 (started 2026-11-29): manual UI walkthrough on a throwaway DB found that the admin source list was empty on a fresh install (C-034). Fixed with a `post_migrate` sync (D-026). `scripts/verify.sh` → `VERIFY: PASSED`, 490 tests. Not committed yet.
+
 ## Next
 
 1. Phase 5: full README (M5: setup, run, demo, verify, known limitations, the level-up path), noting:

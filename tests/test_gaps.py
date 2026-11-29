@@ -55,14 +55,14 @@ def _view_only_client(client):
 
 
 def test_a_view_only_user_is_not_offered_ingest_now(client):
-    SourceSetting.objects.create(key="usgs")
+    SourceSetting.objects.get_or_create(key="usgs")
     r = _view_only_client(client).get(reverse("admin:alerts_sourcesetting_changelist"))
     assert r.status_code == 200
     assert "ingest_now" not in r.content.decode()
 
 
 def test_a_view_only_user_forced_post_ingests_nothing(client):
-    s = SourceSetting.objects.create(key="usgs")
+    s, _ = SourceSetting.objects.get_or_create(key="usgs")
     r = _view_only_client(client).post(
         reverse("admin:alerts_sourcesetting_changelist"),
         {"action": "ingest_now", "_selected_action": [s.pk]},
@@ -75,7 +75,7 @@ def test_a_view_only_user_forced_post_ingests_nothing(client):
 
 
 def test_a_change_permission_user_is_offered_ingest_now(client):
-    SourceSetting.objects.create(key="usgs")
+    SourceSetting.objects.get_or_create(key="usgs")
     u = User.objects.create_user("editor", password="pw12345!", is_staff=True)  # scrub: allow
     u.user_permissions.add(*Permission.objects.filter(codename__in=["view_sourcesetting", "change_sourcesetting"]))
     client.force_login(u)
