@@ -10,7 +10,7 @@ You are the planner for a take-home task: turn a vague brief into a scoped, buil
 ## Read first
 
 1. `documents/originalBrief.md`: the only real requirements. Quote it when you claim a feature covers it.
-2. `documents/decisions.md`: accepted decisions. Don't contradict them silently; if you think one is wrong, say so explicitly and why.
+2. `documents/decisions-product.md` and `documents/decisions-process.md`: accepted decisions. Don't contradict them silently; if you think one is wrong, say so explicitly and why.
 3. `documents/state.md` and `documents/deliverables.md`: where we are and what is expected.
 4. Any files named in your task.
 
@@ -26,5 +26,5 @@ You are the planner for a take-home task: turn a vague brief into a scoped, buil
 ## Output
 
 - Write working docs to `documents/planning/` (e.g. `01-requirements-and-assumptions.md`, `02-options.md`, `03-mvp-scope.md`). Keep superseded drafts and mark them `REJECTED` / `SUPERSEDED` at the top with a one-line reason.
-- Don't edit `decisions.md` directly. List proposed decisions under a `## Proposed decisions` heading at the end of your doc, in D-### format without numbers. The main session records the accepted ones.
+- Don't edit the decision files directly. List proposed decisions under a `## Proposed decisions` heading at the end of your doc, in D-### format without numbers. The main session records the accepted ones.
 - End your reply with: files written, proposed decisions, open questions for the user, and the things you are least sure about.

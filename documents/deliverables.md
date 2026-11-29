@@ -29,10 +29,10 @@ What the budget means:
 
 | ID | Deliverable | Location | Phase | Status |
 |---|---|---|---|---|
-| P1 | Harness: rules, agents, gates, prompt capture, scrubbing | `CLAUDE.md`, `.claude/`, `scripts/` | 0 | in progress |
-| P2 | Requirements analysis: what the brief says, what it leaves open, questions for the PM, assumptions with our answers | `documents/planning/01-requirements-and-assumptions.md` | 1 | todo |
-| P3 | Options and feature tiers: MVP plus level-ups, pros, cons, cost, and how each level builds on the MVP | `documents/planning/02-options-and-tiers.md` | 2 | todo |
-| P4 | Decision log | `documents/decisions.md` | all | started |
+| P1 | Harness: rules, agents, gates, prompt capture, scrubbing | `CLAUDE.md`, `.claude/`, `scripts/` | 0 | done (`0aa1b63`) |
+| P2 | Requirements analysis: what the brief says, what it leaves open, questions for the PM, assumptions with our answers | `documents/planning/01-requirements-and-assumptions.md` | 1 | done (D-009–D-013) |
+| P3 | Options and feature tiers: MVP plus level-ups, pros, cons, cost, and how each level builds on the MVP | `documents/planning/02-options-and-tiers.md` | 2 | done, G1 passed with changes (D-016–D-019, C-013) |
+| P4 | Decision logs: product and process, shared D-### numbering (D-014) | `documents/decisions-product.md`, `documents/decisions-process.md` | all | started |
 | P5 | AI review and correction log: hallucinations caught, outputs rejected, reviewer findings and their triage, passed checks | `documents/ai-review-log.md` | all | started |
 | P6 | Prompt history: all prompts, plus full transcripts | `prompts/` | all | automatic |
 | P7 | Process summary and retrospective: how the AI was directed, the key course corrections, what we would do differently | `README.md` (top section) | 5 | todo |
@@ -46,7 +46,7 @@ Scope gets detailed in P3 and fixed at G1. This is the minimum shape:
 |---|---|---|---|---|
 | M1 | Architecture and data model: event sources, the "importance" / matching model, the channel abstraction (how a new channel is added), admin scope | `openspec/changes/<mvp>/design.md` (single source, no duplicate doc) | 3 | todo |
 | M2 | OpenSpec spec and change proposal (one change, two at most) | `openspec/` | 3–4 | todo |
-| M3 | Working MVP: users define alerts; events come in from at least one source (fixture/replay at minimum); matching; delivery via email **and** Slack through a shared channel interface; an admin view | `src/` (TBD) | 4 | todo |
+| M3 | Working MVP (Tier 0 F1–F7, D-018/D-019): users define alerts; events come in from at least one source (fixture/replay at minimum); matching; delivery via email **and** Slack through a shared channel interface; an admin view | `src/` (TBD) | 4 | todo |
 | M4 | Tests and a verification loop: automated tests plus one end-to-end demo command (event in, rule matched, notification out on both channels), runnable offline | `tests/`, `scripts/demo*` | 4 | todo |
 | M5 | README: setup, run, demo, known limitations, "what I'd do next" (the level-up path from P3) | `README.md` | 5 | todo |
 
@@ -54,4 +54,19 @@ Scope gets detailed in P3 and fixed at G1. This is the minimum shape:
 
 Anything considered but cut from the MVP goes here, with a pointer to the D-entry that cut it. Filled in from P3.
 
-- _(empty)_
+Cut in phase 1 (designs get sketched in P3):
+
+- Personal relevance filters (keywords, regions, symbols, own thresholds) as extra relevance checks after the global importance rule (D-009 addendum)
+- Real news and market providers; live USGS fetch is in the MVP behind an env flag (D-015). Full cost/trigger table: P2 §5a
+- LLM-based importance or relevance scoring (D-009)
+- Manual override of a single event by an admin: suppress or promote (D-009)
+- Digests, cooldowns, quiet hours (D-013 / A6)
+- Slack app with OAuth and per-user DMs (D-013 / A7)
+- Queue-based delivery with durable retries (D-013 / A8)
+- Runtime channel/source configuration by admins (D-011, D-013 / A12)
+- Production auth / SSO (D-013 / A13)
+- Multi-tenancy, public sign-up, email compliance (D-010, D-013 / A11)
+- Streaming/push ingestion instead of polling (D-013 / A5)
+- Cross-source event dedup (P2 §5)
+
+Level-up tiers L1–L10 (what each builds on, change needed, estimate): P3 §4. Highlights: L6 move to a worker + queue (A3) via the DB hand-off (D-017), L10 admin dashboard summary.

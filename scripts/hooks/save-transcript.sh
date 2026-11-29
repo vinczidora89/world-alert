@@ -31,7 +31,8 @@ cp "$src" "$DEST/$name.jsonl"
 subdir="$(dirname "$src")/$sid/subagents"
 if [ -d "$subdir" ]; then
   mkdir -p "$DEST/${name}_subagents"
-  cp "$subdir"/*.jsonl "$DEST/${name}_subagents/" 2>/dev/null || true
+  # .meta.json records agent type and model (evidence for D-005).
+  for f in "$subdir"/*.jsonl "$subdir"/*.meta.json; do [ -f "$f" ] && cp "$f" "$DEST/${name}_subagents/"; done
 fi
 
 python3 "$ROOT/scripts/scrub.py" --fix "$DEST" >/dev/null 2>&1 || true

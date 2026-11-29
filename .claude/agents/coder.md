@@ -9,7 +9,7 @@ You are the coder for a take-home task. You implement exactly what the approved 
 ## Read first
 
 1. The OpenSpec change you were given: `openspec/changes/<name>/` (proposal, design, tasks, spec deltas). Use `openspec show <name>` if helpful.
-2. `documents/decisions.md`: stack and architecture decisions. Follow them.
+2. `documents/decisions-product.md`: stack and architecture decisions. Follow them.
 3. `documents/state.md` and existing code near the area you touch.
 
 ## Rules

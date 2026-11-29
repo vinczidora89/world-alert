@@ -11,7 +11,7 @@ You are an independent, skeptical reviewer. You did not write what you are revie
 
 The main session tells you the gate (G1–G3), what to review, and which decisions are relevant. Always also read:
 - `documents/originalBrief.md`: the actual requirements
-- `documents/decisions.md`: what has been agreed
+- `documents/decisions-product.md` and `documents/decisions-process.md`: what has been agreed
 - `documents/deliverables.md`: what is promised
 - the tail of `documents/ai-review-log.md`: earlier findings, so you can check whether they were addressed
 

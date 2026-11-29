@@ -15,13 +15,13 @@ So a decision or correction that isn't written down doesn't count. Code is evide
 
 ## Start and end of every session
 
-- **Start:** read `documents/state.md`, then the latest entries in `documents/decisions.md` and `documents/ai-review-log.md`. Don't re-derive or re-argue what is already decided there.
+- **Start:** read `documents/state.md`, then the latest entries in `documents/decisions-product.md`, `documents/decisions-process.md` and `documents/ai-review-log.md`. Don't re-derive or re-argue what is already decided there.
 - **End** (or before `/clear` / compaction): update `documents/state.md` with the current phase, what was done, open questions, and the next step.
 
 ## Sources of truth (highest first)
 
 1. `documents/originalBrief.md`: the PM's words. Never edit it.
-2. `documents/decisions.md`: accepted decisions and assumptions.
+2. `documents/decisions-product.md` (what is built) and `documents/decisions-process.md` (how we work): accepted decisions and assumptions.
 3. Plans and specs (`documents/planning/`, `openspec/`).
 4. Code.
 
@@ -32,7 +32,8 @@ If a lower level contradicts a higher one, stop and flag it. Don't quietly pick 
 | File | Kind | Content |
 |---|---|---|
 | `documents/state.md` | Overwritten | Current phase, progress, next steps, open questions |
-| `documents/decisions.md` | Append-only | `D-###` decisions and assumptions, each with the options considered and why |
+| `documents/decisions-product.md` | Append-only | Product `D-###` decisions and assumptions (scope, data, architecture, stack), each with the options considered and why |
+| `documents/decisions-process.md` | Append-only | Process `D-###` decisions (tooling, agents, gates, budget, workflow). Numbering is shared with the product file (D-014) |
 | `documents/ai-review-log.md` | Append-only | `C-###` corrections and `R-###` review findings: where AI output was wrong, how it was caught, what was done |
 | `documents/deliverables.md` | Living | What we will hand in, with status per item |
 | `documents/planning/` | Working docs | Analysis, option comparisons, drafts. Rejected drafts stay, marked `REJECTED`, not deleted |
@@ -50,11 +51,11 @@ Format: see the template at the top of `documents/ai-review-log.md`. Be concrete
 
 ## Decision logging
 
-Add a `D-###` entry to `documents/decisions.md` for:
+Add a `D-###` entry to `documents/decisions-product.md` (what is built) or `documents/decisions-process.md` (how we work) for:
 - any choice between real alternatives (stack, data source, scope cut, architecture)
 - any assumption filling a gap in the brief
 
-List the options considered, the choice, the reason, and what would make us revisit it. Superseded decisions get `Status: superseded by D-###` and are not deleted.
+List the options considered, the choice, the reason, and what would make us revisit it. Take the next free number across *both* files. Superseded decisions get `Status: superseded by D-###` and are not deleted.
 
 ## Working rules
 

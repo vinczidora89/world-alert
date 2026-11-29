@@ -1,6 +1,10 @@
-# Decision log
+# Decision log: process
 
 Append-only. Superseded entries stay, with their status changed.
+
+**Scope:** how the work is done: tooling, harness, agents, review gates, budget, workflow, documentation structure.
+
+**Numbering is shared** with `decisions-product.md`: one `D-###` sequence across both files, so references elsewhere stay valid. Before adding an entry, take the next free number across *both* files.
 
 Template:
 
@@ -26,6 +30,7 @@ Template:
 - Revisit if: the harness overhead goes past the ≤2h timebox.
 - Decided by: user
 
+
 ## D-002 · Prompt history captured automatically by hooks and scrubbed
 - Date: 2026-11-29 · Phase: 0 · Status: accepted
 - Context: The submission must contain all prompts used. Manual `/export` is easy to forget. Raw transcripts contain personal data (email, account IDs, home path).
@@ -38,6 +43,7 @@ Template:
 - Revisit if: the hooks fail to fire (check after each session), or the evaluators would prefer a rendered format. A JSONL → Markdown renderer could be added then.
 - Decided by: AI proposal accepted by user
 
+
 ## D-003 · OpenSpec for the implementation phase
 - Date: 2026-11-29 · Phase: 0 · Status: accepted
 - Context: The implementation needs to be planned in reviewable units, with a written spec the code can be checked against.
@@ -47,6 +53,7 @@ Template:
 - Revisit if: the ceremony costs more time than it saves at this scale.
 - Amended by D-007: one change for the MVP, `validate` once, no `archive`; `design.md` is the architecture doc.
 - Decided by: user
+
 
 ## D-004 · Three agents, with review at gates rather than every step
 - Date: 2026-11-29 · Phase: 0 · Status: accepted
@@ -58,6 +65,7 @@ Template:
 - Amended by D-006: one review round per gate (second only for blockers).
 - Amended by D-007: three gates (G3 once for the whole MVP; the submission check is a checklist, not an agent); planning runs in the main session.
 - Decided by: user (structure); AI proposal accepted by user (gate details)
+
 
 ## D-005 · Fixed models per agent: coder on Sonnet, planner and reviewer on Opus
 - Date: 2026-11-29 · Phase: 0 · Status: accepted
@@ -71,6 +79,7 @@ Template:
   - Haiku was rejected: the risk to test quality and edge-case handling would cost more in triage than it saves.
 - Revisit if: G3 reviews keep finding Sonnet-quality problems (shallow tests, spec drift). A single hard change can be run on Opus through a per-call override, without changing this default.
 - Decided by: user (direction); AI proposal accepted (Sonnet over Haiku, pinning the other two)
+
 
 ## D-006 · Working budget ~8h, not 24h
 - Date: 2026-11-29 · Phase: 0 · Status: accepted
@@ -96,6 +105,7 @@ Template:
 - Revisit if: more time becomes available. Spend it on the level-ups designed in P3, not on polishing.
 - Decided by: user (budget, harness and wrap-up cuts); AI proposal accepted (split of the remaining hours, review rounds)
 
+
 ## D-007 · Leaner workflow for the 8h budget
 - Date: 2026-11-29 · Phase: 0 · Status: accepted (amends D-003, D-004)
 - Context: The harness was designed before the cut to an 8h budget (D-006). An AI review of it (requested by the user) flagged several parts as heavier than the task needs.
@@ -111,6 +121,7 @@ Template:
 - Revisit if: the build grows past one change, then consider a G3 review per change. Or if the main-session context gets too long during planning, then delegate a bounded part to `planner`.
 - Decided by: AI proposal accepted by user
 
+
 ## D-008 · No extra skills installed
 - Date: 2026-11-29 · Phase: 0 · Status: accepted
 - Context: The original plan included finding and adding useful skills.
@@ -121,3 +132,13 @@ Template:
   - Third-party skills run with full permissions, so they would need a careful read first.
 - Revisit if: a specific need shows up during the build (e.g. frontend design help for the admin view).
 - Decided by: AI proposal accepted by user
+
+
+## D-014 · Decision log split into process and product files
+- Date: 2026-11-29 · Phase: 1 · Status: accepted
+- Context: The single `decisions.md` mixed harness and workflow choices (D-001–D-008) with product choices (D-009–D-013). The user found it noisy and asked for a process/product split, mirroring `deliverables.md`.
+- Options: keep one file, adding an index with a type column / split with separate prefixes (e.g. `PD-`/`D-`) / split with one shared `D-###` sequence
+- Decision: split into `decisions-process.md` and `decisions-product.md` with **one shared numbering sequence**. Entries were moved verbatim; none were renumbered or rewritten.
+- Why: Each file reads at one level. Separate prefixes would have broken every existing reference in CLAUDE.md, the review log, P2 and `deliverables.md`. The cost of shared numbering is checking both files for the next free number, which is noted in both headers.
+- Revisit if: a decision clearly belongs to both levels. Put it where it is mainly applied and cross-link it from the other file.
+- Decided by: user (split); AI (shared numbering, to keep references valid)
