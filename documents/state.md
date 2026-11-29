@@ -4,7 +4,7 @@ _Overwritten each session. Last updated: 2026-11-29._
 
 ## Phase
 
-5: Wrap-up, **in progress**. The fix from the UI walkthrough is committed (`390611d`, D-026, C-034). The full README is drafted: §1 process summary and retrospective (P7), §2 product (M5). Its claims were checked against code, tests and a demo run. Not committed yet.
+5: Wrap-up, **done**. The submission check passed (C-036): `scripts/verify.sh` → `VERIFY: PASSED` from a clean clone, the README steps rerun there, the logs are consistent with git history, and every deliverable is ticked. The submission is the final commit.
 
 ## Done
 
@@ -36,13 +36,14 @@ _Overwritten each session. Last updated: 2026-11-29._
 - Tests 184 → 485, branch coverage 96% → 98%
 - Milestone commit "G3": build + G3 + test hardening (pre-commit scrubber: 0 findings)
 
-- Phase 5 (started 2026-11-29): manual UI walkthrough on a throwaway DB found that the admin source list was empty on a fresh install (C-034). Fixed with a `post_migrate` sync (D-026). `scripts/verify.sh` → `VERIFY: PASSED`, 490 tests. Not committed yet.
+- Phase 5, 2026-11-29:
+  - the manual UI walkthrough found an empty admin source list on a fresh install (C-034) → `post_migrate` sync (D-026), `390611d`
+  - full README (P7/M5), retrospective edited by the user (C-035), `e041017`
+  - submission check (C-036)
 
 ## Next
 
-1. The user reviews the README, especially the retrospective §1.6 (its "what I'd do differently" points are the AI's reading of the logs)
-2. Commit the README
-3. Submission check: `scripts/verify.sh` plus the README setup/demo steps from a clean checkout; tick `deliverables.md`; check the logs against git history; log the result as C-035; final commit
+- Nothing planned. Optional: push to the GitHub remote for submission (the user's call)
 
 ## Open questions
 

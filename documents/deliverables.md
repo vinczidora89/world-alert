@@ -32,11 +32,11 @@ What the budget means:
 | P1 | Harness: rules, agents, gates, prompt capture, scrubbing | `CLAUDE.md`, `.claude/`, `scripts/` | 0 | done (`0aa1b63`) |
 | P2 | Requirements analysis: what the brief says, what it leaves open, questions for the PM, assumptions with our answers | `documents/planning/01-requirements-and-assumptions.md` | 1 | done (D-009–D-013) |
 | P3 | Options and feature tiers: MVP plus level-ups, pros, cons, cost, and how each level builds on the MVP | `documents/planning/02-options-and-tiers.md` | 2 | done, G1 passed with changes (D-016–D-019, C-013) |
-| P4 | Decision logs: product and process, shared D-### numbering (D-014) | `documents/decisions-product.md`, `documents/decisions-process.md` | all | D-001–D-026 |
-| P5 | AI review and correction log: hallucinations caught, outputs rejected, reviewer findings and their triage, passed checks | `documents/ai-review-log.md` | all | C-001–C-034, R-001–R-020 |
-| P6 | Prompt history: all prompts, plus full transcripts | `prompts/` | all | automatic |
-| P7 | Process summary and retrospective: how the AI was directed, the key course corrections, what we would do differently | `README.md` §1 | 5 | drafted 2026-11-29, awaiting the user's review of the retrospective (§1.6) |
-| P8 | Milestone commits with meaningful messages | git history | all | ongoing |
+| P4 | Decision logs: product and process, shared D-### numbering (D-014) | `documents/decisions-product.md`, `documents/decisions-process.md` | all | done: D-001–D-026, consistent (no gaps or duplicates; C-036) |
+| P5 | AI review and correction log: hallucinations caught, outputs rejected, reviewer findings and their triage, passed checks | `documents/ai-review-log.md` | all | done: C-001–C-036, R-001–R-020, consistent (C-036) |
+| P6 | Prompt history: all prompts, plus full transcripts | `prompts/` | all | done: 62 prompt-log entries, 18 transcript files (main sessions and subagents) |
+| P7 | Process summary and retrospective: how the AI was directed, the key course corrections, what we would do differently | `README.md` §1 | 5 | done: `e041017`, retrospective edited by the user (C-035) |
+| P8 | Milestone commits with meaningful messages | git history | all | done: harness, G1, G2, G3, two phase-5 commits, submission |
 
 ## Product deliverables (the evidence)
 
@@ -48,7 +48,7 @@ Scope gets detailed in P3 and fixed at G1. This is the minimum shape:
 | M2 | OpenSpec spec and change proposal (one change, two at most) | `openspec/changes/add-world-alert-mvp/` | 3–4 | done: task groups 1–8 ticked; spec amended for D-025 and post-G3 drift (C-030); `validate --strict` valid |
 | M3 | Working MVP (Tier 0 F1–F7, D-018/D-019): users define alerts; events come in from at least one source (fixture/replay at minimum); matching; delivery via email **and** Slack through a shared channel interface; an admin view | `alerts/`, `worldalert/`, `templates/` | 4 | done: G3 passed with changes (R-015–R-020, C-026–C-027) |
 | M4 | Tests and a verification loop: automated tests plus one end-to-end demo command (event in, rule matched, notification out on both channels), runnable offline | `tests/`, `scripts/demo.sh`, `scripts/verify.sh` | 4 | done: 485 tests incl. `tests/blackbox/` (from the spec alone), property-based, multi-process; branch coverage 98%; mutation score 89.5%; `verify.sh` = definition of done (D-024, C-028–C-033); 490 tests after D-026 |
-| M5 | README: setup, run, demo, known limitations, "what I'd do next" (the level-up path from P3) | `README.md` §2 | 5 | drafted 2026-11-29; claims checked against code, tests and a demo run |
+| M5 | README: setup, run, demo, known limitations, "what I'd do next" (the level-up path from P3) | `README.md` §2 | 5 | done: `e041017`; setup, walkthrough and demo steps rerun from a clean clone (C-036) |
 
 ## Later / level-ups
 

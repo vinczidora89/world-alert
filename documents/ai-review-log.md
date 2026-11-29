@@ -739,3 +739,24 @@ Templates:
   - merged the two testing points into one, "Plan the testing ahead, before G3": black-box, mutation and walkthrough tests all came after G3 and each found something
   - the "Time" paragraph is removed
 - Evidence: `README.md` §1.6
+
+### C-036 · Submission check: verify and the README steps pass from a clean clone; logs consistent with git history
+- Date: 2026-11-29 · Phase: 5
+- AI output: the submission state at `e041017`, plus the main session's own check script
+- Caught by: run, self
+- Problem: confirmed, with two notes below
+- Checks:
+  - **Clean clone** of `e041017` into the scratchpad. `documents/fullTask.md`, `db.sqlite3` and `.env` are absent there, as the gitignore intends.
+  - **`scripts/verify.sh` in the clone:** exit 0, all 10 steps PASS, `VERIFY: PASSED`. Tests: `490 passed, 13 warnings` (the known `EMAIL_*` deprecations, C-019). Branch coverage: `TOTAL 999 stmts, 172 branches, 98%`.
+  - **README §2.3/§2.4 steps in the clone:**
+    - `uv sync`, `migrate`, `seed` → `created admin`, `created ana`; `4 sources 3 rules` straight after migrate (D-026 holds from a clean install)
+    - ana creates an email alert through the form → 302 to `/alerts/`, and the list shows the masked address
+    - admin runs "ingest now" on all sources → `created=32 … notifications=3`; notifications `['sent','sent','sent']`, 3 OK attempts
+    - the 5 admin list pages → 200, and none contains the raw address
+    - a second `ingest --once` → `events created=0 … notifications=0` (idempotent)
+  - **Logs against git history:** D-001–026, C-001–036 and R-001–020 have no gaps or duplicates. Every D/C/R reference in a commit message exists in the logs.
+- Notes:
+  - C-001–C-005 were committed in the harness commit (`0aa1b63`), but its message names only D-001–D-008. History was left as it is (no rewrite); this entry records it.
+  - The main session's first check script read `response.context` outside the test runner and raised `TypeError`. That was a script bug, not an app bug: Django only instruments template context under the test runner. The check was redone by reading the page and the DB.
+- Action: accepted as-is. `deliverables.md`: all P and M items are done.
+- Evidence: this session's transcript (commands and output); the clone was deleted after the check
