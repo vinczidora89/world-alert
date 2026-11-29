@@ -1,0 +1,53 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "generated": 1795957082000,
+    "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson",
+    "title": "Synthetic revision of us6000ue4w (M5.5 -> M6.1) for tests",
+    "status": 200,
+    "api": "2.8.2",
+    "count": 1
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 6.1,
+        "place": "189 km N of Hicks Bay, New Zealand",
+        "time": 1795885804081,
+        "updated": 1795896936694,
+        "tz": null,
+        "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000ue4w",
+        "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us6000ue4w.geojson",
+        "felt": null,
+        "cdi": null,
+        "mmi": 0,
+        "alert": "green",
+        "status": "reviewed",
+        "tsunami": 0,
+        "sig": 465,
+        "net": "us",
+        "code": "6000ue4w",
+        "ids": ",us6000ue4w,",
+        "sources": ",us,",
+        "types": ",losspager,origin,phase-data,shakemap,",
+        "nst": 50,
+        "dmin": 1.67,
+        "rms": 0.92,
+        "gap": 83,
+        "magType": "mww",
+        "type": "earthquake",
+        "title": "M 6.1 - 189 km N of Hicks Bay, New Zealand"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          178.3801,
+          -35.8894,
+          10
+        ]
+      },
+      "id": "us6000ue4w"
+    }
+  ]
+}

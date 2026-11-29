@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}World Alert{% endblock %}</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:48rem;margin:0 auto;padding:1rem;color:#1a1a1a}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ccc;margin-bottom:1rem}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.4rem;border-bottom:1px solid #eee}
+.errorlist{color:#b00020;list-style:none;padding:0;margin:.25rem 0}
+.off{color:#777}form p{margin:.5rem 0}label{display:block}
+button{padding:.3rem .8rem}
+</style>
+</head>
+<body>
+<header>
+<strong>World Alert</strong>
+{% if user.is_authenticated %}
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}{{ user.get_username }} <button type="submit">Log out</button></form>
+{% endif %}
+</header>
+{% block content %}{% endblock %}
+</body>
+</html>

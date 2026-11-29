@@ -1,0 +1,179 @@
+# mutmut 3.9.0, clean full rerun after the kill tests, 2026-11-29: 841 mutants, 752 killed + 1 killed afterwards (email format message), 88 survivors, all equivalent (C-033). One line per survivor: name + first changed line.
+### alerts.pipeline.x_evaluate__mutmut_15
++            alert=alert, event=event, defaults=None
+### alerts.pipeline.x_evaluate__mutmut_18
++            alert=alert, event=event, )
+### alerts.pipeline.x_ingest__mutmut_23
++                    bad.append(f"{item.external_id}: {type(None).__name__}: {exc}")
+### alerts.pipeline.x_ingest__mutmut_34
++            setting.last_error = mask_urls(str(exc)) or type(None).__name__
+### alerts.pipeline.x_ingest__mutmut_38
++            log.warning("source %s failed: %s", None, setting.last_error)
+### alerts.pipeline.x_ingest__mutmut_39
++            log.warning("source %s failed: %s", source.key, None)
+### alerts.pipeline.x_ingest__mutmut_43
++            log.warning("XXsource %s failed: %sXX", source.key, setting.last_error)
+### alerts.masking.x_mask_url__mutmut_4
++        host = urlsplit(url).hostname or "XXXX"
+### alerts.masking.x_mask_url__mutmut_5
++        return "XX[url]XX"
+### alerts.masking.x_mask_url__mutmut_6
++        return "[URL]"
+### alerts.masking.x_mask_url__mutmut_11
++    scheme = url.split("://", )[0]
+### alerts.masking.x_mask_url__mutmut_14
++    scheme = url.split("://", 2)[0]
+### alerts.masking.x_mask_url__mutmut_17
++    return f"{scheme}://{host}/…" if (host) or True else "[url]"
+### alerts.masking.x_mask_url__mutmut_18
++    return f"{scheme}://{host}/…" if host else "XX[url]XX"
+### alerts.masking.x_mask_url__mutmut_19
++    return f"{scheme}://{host}/…" if host else "[URL]"
+### alerts.masking.x__variants__mutmut_5
++    forms = {secret, quote(secret, ), quote_plus(secret)}
+### alerts.masking.x__variants__mutmut_6
++    forms = {secret, quote(secret, safe="XXXX"), quote_plus(secret)}
+### alerts.masking.x__variants__mutmut_10
++    local, sep, _domain = secret.rpartition("@")
+### alerts.masking.x__variants__mutmut_12
++    if sep or len(local) >= 3:  # shorter local parts would mangle ordinary words
+### alerts.masking.x__variants__mutmut_20
++        forms |= {local, quote(local, ), quote_plus(local)}
+### alerts.masking.x__variants__mutmut_21
++        forms |= {local, quote(local, safe="XXXX"), quote_plus(local)}
+### alerts.masking.x__variants__mutmut_24
++    return sorted(forms, key=None, reverse=True)  # longest first, so the whole address goes before its parts
+### alerts.masking.x__variants__mutmut_27
++    return sorted(forms, reverse=True)  # longest first, so the whole address goes before its parts
+### alerts.masking.x__pattern__mutmut_5
++    if "@" in secret and "XX@XX" not in form and form not in (secret, quote(secret, safe=""), quote_plus(secret)):
+### alerts.masking.x__pattern__mutmut_11
++    if "@" in secret and "@" not in form and form not in (secret, quote(secret, ), quote_plus(secret)):
+### alerts.masking.x__pattern__mutmut_12
++    if "@" in secret and "@" not in form and form not in (secret, quote(secret, safe="XXXX"), quote_plus(secret)):
+### alerts.masking.x_mask_in_text__mutmut_12
++            whole = form in (secret, quote(secret, ), quote_plus(secret))
+### alerts.masking.x_mask_in_text__mutmut_13
++            whole = form in (secret, quote(secret, safe="XXXX"), quote_plus(secret))
+### alerts.dispatch.x__attempt__mutmut_12
++        text = str(exc) or type(None).__name__
+### alerts.dispatch.x__attempt__mutmut_25
++        return mask_in_text(text, alert.destination, replacement=masked) or type(None).__name__
+### alerts.dispatch.x_dispatch__mutmut_11
++            .order_by("pk")
+### alerts.dispatch.x_dispatch__mutmut_12
++            .order_by("created_at", )
+### alerts.dispatch.x_dispatch__mutmut_15
++            .select_related("event")
+### alerts.dispatch.x_dispatch__mutmut_16
++            .select_related("alert__user", )
+### alerts.dispatch.x_dispatch__mutmut_40
++            n.save(update_fields=None)
+### alerts.dispatch.x_dispatch__mutmut_77
++            n.save(update_fields=None)
+### alerts.dispatch.x_dispatch__mutmut_85
++            log.warning("notification %s attempt %s failed: %s", None, n.attempts, error)
+### alerts.dispatch.x_dispatch__mutmut_86
++            log.warning("notification %s attempt %s failed: %s", n.pk, None, error)
+### alerts.dispatch.x_dispatch__mutmut_87
++            log.warning("notification %s attempt %s failed: %s", n.pk, n.attempts, None)
+### alerts.dispatch.x_dispatch__mutmut_92
++            log.warning("XXnotification %s attempt %s failed: %sXX", n.pk, n.attempts, error)
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_3
++    value = (value or "XXXX").strip()
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_5
++        raise ValidationError(None) from None
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_6
++        raise ValidationError("XXEnter a valid email address.XX") from None
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_7
++        raise ValidationError("enter a valid email address.") from None
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_8
++        raise ValidationError("ENTER A VALID EMAIL ADDRESS.") from None
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_14
++    domain = value.rsplit("@", )[1].lower()
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_15
++    domain = value.split("@", 1)[1].lower()
+### alerts.channels.email.xǁEmailChannelǁvalidate_destination__mutmut_17
++    domain = value.rsplit("@", 2)[1].lower()
+### alerts.channels.email.xǁEmailChannelǁsend__mutmut_4
++        send_mail(message.subject, message.text, None, [destination], fail_silently=None)
+### alerts.channels.email.xǁEmailChannelǁsend__mutmut_9
++        send_mail(message.subject, message.text, None, [destination], )
+### alerts.channels.slack.x__opener_for__mutmut_4
++    if (urlsplit(destination).hostname or "XXXX").lower() in LOOPBACK_HOSTS:
+### alerts.channels.slack.xǁSlackChannelǁvalidate_destination__mutmut_3
++    value = (value or "XXXX").strip()
+### alerts.channels.slack.xǁSlackChannelǁvalidate_destination__mutmut_17
++        host = (parts.hostname or "XXXX").lower()
+### alerts.channels.slack.xǁSlackChannelǁmask__mutmut_5
++        host = None
+### alerts.channels.slack.xǁSlackChannelǁmask__mutmut_6
++        host = "XXXX"
+### alerts.channels.slack.xǁSlackChannelǁmask__mutmut_9
++        return "[URL]"
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_8
++        destination, data=body, method=None, headers={"Content-Type": "application/json"}
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_12
++        destination, data=body, headers={"Content-Type": "application/json"}
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_17
++        destination, data=body, method="POST", headers={"content-type": "application/json"}
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_18
++        destination, data=body, method="POST", headers={"CONTENT-TYPE": "application/json"}
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_30
++            if not 200 <= resp.status <= 300:
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_31
++            if not 200 <= resp.status < 301:
+### alerts.channels.slack.xǁSlackChannelǁsend__mutmut_32
++                raise DeliveryError(None)
+### alerts.sources.usgs.xǁUsgsSourceǁ_load__mutmut_12
++        loopback = parts.scheme == "http" and (parts.hostname or "XXXX") in {"127.0.0.1", "localhost"}
+### alerts.sources.usgs.xǁUsgsSourceǁ_load__mutmut_23
++            raise ValueError("XXWORLD_ALERT_USGS_URL must be an https URL (http only for loopback)XX")
+### alerts.sources.usgs.xǁUsgsSourceǁ_load__mutmut_24
++            raise ValueError("world_alert_usgs_url must be an https url (http only for loopback)")
+### alerts.sources.usgs.xǁUsgsSourceǁ_load__mutmut_33
++            return json.loads(resp.read().decode("UTF-8"))
+### alerts.sources.usgs.xǁUsgsSourceǁ_load__mutmut_35
++    return json.loads((self.path or DEFAULT_PATH).read_text(encoding=None))
+### alerts.sources.usgs.xǁUsgsSourceǁ_load__mutmut_38
++    return json.loads((self.path or DEFAULT_PATH).read_text(encoding="UTF-8"))
+### alerts.sources.fixture.x__enum_severity__mutmut_3
++    sev = table.get(str(value).lower()) if (value is not None) or True else None
+### alerts.sources.fixture.x__enum_severity__mutmut_10
++        log.warning("%s: unknown %s %r, using MINOR", None, field, value)
+### alerts.sources.fixture.x__enum_severity__mutmut_11
++        log.warning("%s: unknown %s %r, using MINOR", source, None, value)
+### alerts.sources.fixture.x__enum_severity__mutmut_17
++        log.warning("XX%s: unknown %s %r, using MINORXX", source, field, value)
+### alerts.sources.fixture.x__enum_severity__mutmut_18
++        log.warning("%s: unknown %s %r, using minor", source, field, value)
+### alerts.sources.fixture.xǁ_FixtureSourceǁ_items__mutmut_2
++    return json.loads(self.path.read_text(encoding=None))
+### alerts.sources.fixture.xǁ_FixtureSourceǁ_items__mutmut_4
++    return json.loads(self.path.read_text(encoding="UTF-8"))
+### alerts.sources.fixture.xǁFixtureNewsSourceǁ_normalise__mutmut_39
++        severity=_enum_severity(None, "priority", item.get("priority"), self.PRIORITY),
+### alerts.sources.fixture.xǁFixtureNewsSourceǁ_normalise__mutmut_40
++        severity=_enum_severity(self.key, None, item.get("priority"), self.PRIORITY),
+### alerts.sources.fixture.xǁFixtureNewsSourceǁ_normalise__mutmut_47
++        severity=_enum_severity(self.key, "XXpriorityXX", item.get("priority"), self.PRIORITY),
+### alerts.sources.fixture.xǁFixtureNewsSourceǁ_normalise__mutmut_48
++        severity=_enum_severity(self.key, "PRIORITY", item.get("priority"), self.PRIORITY),
+### alerts.sources.fixture.xǁFixtureDisastersSourceǁ_normalise__mutmut_39
++        severity=_enum_severity(None, "alert_level", item.get("alert_level"), self.ALERT_LEVEL),
+### alerts.sources.fixture.xǁFixtureDisastersSourceǁ_normalise__mutmut_40
++        severity=_enum_severity(self.key, None, item.get("alert_level"), self.ALERT_LEVEL),
+### alerts.sources.fixture.xǁFixtureDisastersSourceǁ_normalise__mutmut_47
++        severity=_enum_severity(self.key, "XXalert_levelXX", item.get("alert_level"), self.ALERT_LEVEL),
+### alerts.sources.fixture.xǁFixtureDisastersSourceǁ_normalise__mutmut_48
++        severity=_enum_severity(self.key, "ALERT_LEVEL", item.get("alert_level"), self.ALERT_LEVEL),
+### alerts.sources.fixture.xǁFixtureMarketsSourceǁseverity_for__mutmut_5
++        log.warning("fixture_markets: bad change_pct %r, using MINOR", None)
+### alerts.sources.fixture.xǁFixtureMarketsSourceǁseverity_for__mutmut_6
++        log.warning(change_pct)
+### alerts.sources.fixture.xǁFixtureMarketsSourceǁseverity_for__mutmut_7
++        log.warning("fixture_markets: bad change_pct %r, using MINOR", )
+### alerts.sources.fixture.xǁFixtureMarketsSourceǁseverity_for__mutmut_8
++        log.warning("XXfixture_markets: bad change_pct %r, using MINORXX", change_pct)
+### alerts.sources.fixture.xǁFixtureMarketsSourceǁseverity_for__mutmut_9
++        log.warning("fixture_markets: bad change_pct %r, using minor", change_pct)

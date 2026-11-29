@@ -29,7 +29,7 @@ The email channel SHALL accept only a syntactically valid address whose domain e
 - **THEN** each is rejected with a validation error and no alert is saved
 
 ### Requirement: Slack webhook destinations restricted to allowlisted HTTPS hosts
-The Slack channel SHALL accept only a URL whose hostname is in the configured allowlist (default `hooks.slack.com`), in every configuration. The scheme SHALL be `https`; plain `http` SHALL be accepted only when the host is `127.0.0.1` or `localhost` and that host is in the allowlist. The default allowlist contains no loopback host; only the demo and tests add `127.0.0.1`.
+The Slack channel SHALL accept only a URL whose hostname is in the configured allowlist (default `hooks.slack.com`), in every configuration. The scheme SHALL be `https`, on the default port (none or 443) for non-loopback hosts (C-029); plain `http` SHALL be accepted only when the host is `127.0.0.1` or `localhost` and that host is in the allowlist. The default allowlist contains no loopback host; only the demo and tests add `127.0.0.1`.
 
 #### Scenario: Real Slack webhook accepted
 - **WHEN** a user enters `https://hooks.slack.com/services/T000/B000/XXXXabcd`
@@ -42,6 +42,10 @@ The Slack channel SHALL accept only a URL whose hostname is in the configured al
 #### Scenario: Non-allowlisted, non-HTTPS or disguised hosts rejected
 - **WHEN** a user enters `http://hooks.slack.com/services/x`, `https://evil.example/hook`, `https://hooks.slack.com.evil.example/x` or `https://hooks.slack.com@evil.example/x`
 - **THEN** each is rejected with a validation error
+
+#### Scenario: Non-standard port rejected
+- **WHEN** a user enters `https://hooks.slack.com:8443/services/x`
+- **THEN** it is rejected; `https://hooks.slack.com:443/services/x` is accepted
 
 #### Scenario: Local mock only when allowlisted
 - **WHEN** a user enters `http://127.0.0.1:8765/hook`

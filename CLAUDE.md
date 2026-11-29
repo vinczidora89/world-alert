@@ -65,6 +65,16 @@ List the options considered, the choice, the reason, and what would make us revi
 - **Show the evidence.** When claiming something works, include the command and its real output. Never claim tests pass without running them.
 - **Dates** are absolute (YYYY-MM-DD), never "yesterday" or "tomorrow".
 
+## Definition of done
+
+**A task is finished only when `scripts/verify.sh` exits 0 and prints `VERIFY: PASSED`** (D-024). That applies to every code or test task, every coder group, every gate (G3) and the submission check. If verify fails, the task is not done: fix it, or report what fails and why. Don't redefine "done".
+
+- verify runs: lockfile check, ruff, bandit, the full test suite (incl. `tests/blackbox/`) with a branch-coverage floor of 95%, Django checks, migrations, the deploy-settings audit with DEBUG off, `openspec validate --strict`, the secret scrubber over every committable file, and the offline demo
+- paste the summary block (the `== summary` lines plus the final line) as evidence when claiming done
+- `VERIFY_SKIP_DEMO=1` exists only for quick local loops; such a run never counts as done
+- never weaken verify to make it pass (lower the coverage floor, skip a step, add `noqa`/`nosec`/`# scrub: allow` without a stated reason). A change to verify itself is a process decision: add a D-entry
+- mutation testing (`uv run mutmut run`) is deliberately not part of verify (too slow). Rerun it when core logic changes (masking, validation, importance, dispatch, mappings)
+
 ## Agents and review gates
 
 The main session is the orchestrator. It talks to the user, triages findings, keeps the logs and commits.
@@ -83,9 +93,9 @@ The main session is the orchestrator. It talks to the user, triages findings, ke
 |---|---|---|
 | G1 Scope | Assumptions + feature tiers + MVP proposal drafted | Brief coverage, unjustified assumptions, missing obvious concerns, is the MVP doable in time |
 | G2 Design | OpenSpec change drafted (its `design.md` is the architecture doc), before any code | Consistency with D-entries, extensibility for channels, testability, task breakdown |
-| G3 Build | Once, after the whole MVP is implemented, before the build commit | Spec vs code, tests real and passing (reviewer runs them), shortcuts, hardcoding, security basics |
+| G3 Build | Once, after the whole MVP is implemented, before the build commit | Spec vs code, tests real and passing (reviewer runs `scripts/verify.sh`), shortcuts, hardcoding, security basics |
 
-**Submission check** (no agent): before the final commit, the main session runs the README from a clean checkout, ticks off `deliverables.md`, checks the logs against git history, and logs the result as a `C-###` entry.
+**Submission check** (no agent): before the final commit, the main session runs `scripts/verify.sh` and the README from a clean checkout, ticks off `deliverables.md`, checks the logs against git history, and logs the result as a `C-###` entry.
 
 **OpenSpec, kept light:** one change for the MVP (two at most), `openspec validate` once before G2, no `archive`.
 

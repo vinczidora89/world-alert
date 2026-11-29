@@ -47,6 +47,8 @@ PATTERNS = [
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
 # JSON keys whose values are always redacted (account identifiers in transcripts).
+ALLOW_MARKER = "# scrub: allow"
+
 SENSITIVE_KEYS = {"accountUuid", "organizationUuid", "userEmail", "email", "userID", "userId"}
 
 
@@ -104,6 +106,11 @@ def process(path, fix):
     else:
         new_text_lines = []
         for i, line in enumerate(text.split("\n"), 1):
+            # Deliberate test placeholders: a Python line ending in the marker is skipped (C-027).
+            # Only for .py files, so transcripts and docs (where real secrets get pasted) stay fully scrubbed.
+            if path.suffix == ".py" and line.rstrip().endswith(ALLOW_MARKER):
+                new_text_lines.append(line)
+                continue
             f = []
             new_text_lines.append(scrub_text(line, f))
             findings += [(i, k, n) for k, n in f]

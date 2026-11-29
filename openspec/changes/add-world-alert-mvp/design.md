@@ -48,6 +48,8 @@ _Architecture deliverable (M1). 2026-11-29. Source: `documents/planning/03-desig
 | `manage.py demo` | seed + mock Slack + ingest + dispatch + revision | §11 |
 | tests | the same functions | No separate code path |
 
+Modules (named so black-box tests can target them, C-030): `alerts/pipeline.py` has `ingest`, `evaluate`, `IMPORTANCE`, `RELEVANCE_STAGES`; `alerts/dispatch.py` has `dispatch`; channels are in `alerts/channels/` (`registry.get_channel`, `all_channels`), sources in `alerts/sources/` (`registry.get_source`, `all_sources`; `base.NormalisedEvent`, `base.BadItem`); `alerts/masking.py` has `mask_in_text`.
+
 Why A2 (D-017): deterministic, no broker. Dispatch only reads `pending` rows, so moving it to a worker (L6) changes how it is *scheduled*, not the pipeline or the schema.
 
 ## 4. Data model
@@ -141,7 +143,9 @@ ingest(sources=None) -> IngestReport
       if not setting(source).enabled: report.skipped += source.key; continue   # also for an explicit list, e.g. "ingest now" (R-007)
       try:
           for item in source.fetch():          # the try covers fetch() AND iteration: generator sources raise here (R-007)
-              event, created = upsert on (source.key, item.external_id)        # atomic per event
+              if item is a BadItem: report.bad_items[source.key] += 1; continue  # adapter could not normalise it (D-025)
+              try: event, created = upsert on (source.key, item.external_id)   # atomic per event
+              except DatabaseError: report.bad_items[source.key] += 1; continue # one bad item never stops the source (D-025)
               if created or severity changed: report.notifications += evaluate(event)
               (otherwise: update stored fields, no evaluation)
           setting.last_error = ""
@@ -172,6 +176,7 @@ dispatch(max_attempts=settings.WORLD_ALERT_MAX_ATTEMPTS) -> DispatchReport
       ok → sent, sent_at=now ; fail and attempts >= max → failed ; else back to pending
 ```
 
+- **Per-item isolation** (D-025): adapters normalise each item inside their own `try` and yield `BadItem(ref, error)` instead of raising, because a generator that raises can't be resumed. The pipeline also wraps each item's storage. `last_error` = `"<n> bad item(s) skipped; first: <masked error>"`, or the source exception. A source that raises is still isolated per source.
 - **Stages** are plain functions `(event, queryset) -> queryset` in `RELEVANCE_STAGES`, starting from all alerts; even the category filter is a stage (R-014). L2 filters append stages; L7 replaces `IMPORTANCE`. Neither touches the other.
 - **Revisions** (D-019): evaluation runs on create and on severity change only. Upgrade past the threshold → one notification; repeat upgrade → `get_or_create` finds the existing row; downgrade → importance fails, nothing sent, nothing retracted.
 - **No backfill**: a new alert gets only events evaluated after it exists; unchanged events are never re-evaluated.

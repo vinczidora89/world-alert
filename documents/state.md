@@ -4,24 +4,45 @@ _Overwritten each session. Last updated: 2026-11-29._
 
 ## Phase
 
-3: Design, **done, G2 passed with changes** → next: 4 Build (timebox ~3h15m after simplification, D-023).
+4: Build, **done, G3 passed with changes, plus test hardening (D-024)**. Build 2026-11-29 15:08–15:45; G3 and triage to 16:35; test hardening 16:40–17:50. `scripts/verify.sh` → `VERIFY: PASSED`. Committed as the "G3" milestone commit (`git log --grep "^G3:"`). **Paused at the user's request**; next: phase 5.
 
 ## Done
 
-- Phase 0 harness committed (`0aa1b63`); SessionEnd hook confirmed (C-006); subagent transcript capture confirmed and `.meta.json` added (C-012)
-- Phase 1: P2 final, D-009–D-015, C-007–C-011
-- Decision log split into product and process files, with shared numbering (D-014)
-- Phase 2: P3 final; D-016 Django, D-017 A2 with a DB hand-off (A3 = L6), D-018 Tier 0 + cut order
-- G1: reviewer R-001–R-005 (APPROVE WITH CHANGES), all accepted (C-013) → D-019: one destination per alert, destination safety (Slack host allowlist, email domain, masking), revision re-evaluation in Tier 0, merged 7-step cut order, G3 line in the estimate (≈3h55m against ~3h50m available)
-- Phase 3: OpenSpec initialised (`--tools none`, telemetry off, D-020); Django/OpenSpec facts verified (C-014); design outline `documents/planning/03-design-outline.md` agreed; D-021 4-level severity scale, D-022 retries across dispatch runs
-- G2: planner draft checked and fixed (C-015); reviewer R-006–R-014 all accepted (C-016); user-requested simplification pass S1–S7 (C-017, D-023); `openspec validate --strict` valid, 75 scenarios
-- Transcripts: the user decided the GitHub handle and local username stay unscrubbed (C-012)
+- Phases 0–3 committed (harness `0aa1b63`, G1 `7ea0254`, G2 `c092895`); see the D-, R- and C-entries up to C-018
+- Phase 4 build, 2026-11-29 15:08–15:45 (≈37m against the ≈3h15m estimate; no cuts needed):
+  - groups F1–F7 done by the coder, each re-verified by the main session from files and real runs (C-019–C-025)
+  - fixes the main session made:
+    - SourceSetting sync for an explicit source list (C-021)
+    - email subject format aligned with design §4 (C-022)
+    - redundant mail setting removed from a test (C-024)
+    - demo destinations now go through channel validation (C-025)
+  - the main session's own mistake: one manual run POSTed to real Slack (C-022)
+  - empty coder hand-backs (C-020, C-023) → the coder, reviewer and planner definitions now require the report as the final message (C-024); group 7 then reported in full
+  - `scripts/demo.sh` runs clean, offline, exit 0
+
+- G3: reviewer R-015–R-020 (APPROVE WITH CHANGES), all triaged (C-026):
+  - 5 fixed: R-017 in a modified form, proxy bypass for loopback only
+  - R-020 deferred to the level-ups
+  - the reviewer's "scrubber clean" claim was wrong; the user chose an inline `# scrub: allow` marker, `.py` only (C-027)
+- State at G3 (before test hardening): `pytest` 184 passed; `check` and `makemigrations --check` clean; `scripts/demo.sh` exit 0; scrubber 0 findings on all paths
+
+- Test hardening after G3 (user request, D-024/D-025, task group 8, C-028–C-033):
+  - gap analysis: 12 gaps, 4 of them real bugs (admin action open to view-only staff, address leak in mail errors, missing deploy settings, Slack non-443 port), plus one design gap (a malformed item blocked its whole feed) → per-item isolation, D-025
+  - property-based tests (Hypothesis) and a real multi-process dispatch test: no code bugs; R-006 holds under contention
+  - black-box tests from the spec alone (isolation audited from the agent's transcript): 2 spec violations (`Message` fields, the masked form in errors), spec gaps and post-G3 spec drift, all fixed
+  - mutation testing (mutmut): 79% → 89.5% killed. It found a vacuous R-017 test, 5 assertion gaps and 2 latent defects. The 88 survivors are all equivalent.
+  - ruff and bandit pinned and clean; bandit B310 led to the USGS URL scheme rule
+  - `scripts/verify.sh` (10 steps) + CLAUDE.md "Definition of done" (also in the coder definition, G3 and the submission check)
+- Tests 184 → 485, branch coverage 96% → 98%
+- Milestone commit "G3": build + G3 + test hardening (pre-commit scrubber: 0 findings)
 
 ## Next
 
-1. Phase 4: the coder (Sonnet, D-005) implements `openspec/changes/add-world-alert-mvp/tasks.md` group by group (F1→F7), running `uv run pytest -q` after each; the main session checks each group's output and logs corrections
-2. Track time against ≈3h15m; apply the cut order (design.md §13) only if over, each cut logged
-3. G3 review once after group 7 → triage → commit "G3"
+1. Phase 5: full README (M5: setup, run, demo, verify, known limitations, the level-up path), noting:
+   - `SECURE_SSL_REDIRECT` behind a TLS proxy needs `SECURE_PROXY_SSL_HEADER` (C-029)
+   - the HSTS env settings (C-032)
+   - mutation testing is rerun by hand (CLAUDE.md)
+2. Tick `deliverables.md`; submission check = `scripts/verify.sh` + the README from a clean checkout, logged as a C-entry
 
 ## Open questions
 

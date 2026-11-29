@@ -356,3 +356,361 @@ Templates:
   - Slack webhooks with all-zero ids (`T0…/B0…`) are treated as placeholders.
   - **Deliberately not allowlisted:** `gmail.com` and other real provider domains. The user's own address is on a real provider domain, so allowing it would defeat the guard. The two test values on real domains were changed to reserved look-alikes with the same test meaning: the `gmail.com` address → `ana@other.example`, the `.evil.io` look-alike → `ana@example.com.evil.example`. (Even this entry first quoted the old addresses verbatim, and the pre-commit hook blocked the G2 commit a second time. Reworded instead of allowlisted: the guard worked as intended.) This is a small deviation from "only teach the scrubber", reported to the user.
 - Evidence: a scratch fixture with 4 must-flag lines (a real-domain email, a look-alike on a real TLD, a real-format Slack webhook, a near-placeholder `T000X`) and 3 allowed lines → `scrub: 4 item(s) found`, exactly the 4 must-flag lines. `scrub.py --check openspec documents prompts` → 0; `openspec validate --strict` → valid.
+
+### C-019 · Build F1: checks re-run by the main session; `EMAIL_BACKEND` is pending deprecation in Django 6.1
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 1 (tasks 1.1–1.4) and its report. Also the design's "verified environment" (C-014), which checked that `mail.outbox` works but not Django 6.1's email settings.
+- Caught by: run. The coder's test run printed `RemovedInDjango2028Warning: The EMAIL_BACKEND setting is deprecated. Migrate to MAILERS before Django 2028.` The main session confirmed this in the installed source (`django/conf/__init__.py:56`; `RemovedInDjango2028Warning` subclasses `PendingDeprecationWarning`, `django/utils/deprecation.py:27`).
+- Problem: design §6/§11 assume `EMAIL_BACKEND`. It still works in 6.1, so this is not a bug, but the pre-G2 check missed it.
+- Action: kept `EMAIL_BACKEND` (it is a pending deprecation, and switching to `MAILERS` would change the design for no MVP gain). Migrating to `MAILERS` goes on the level-ups list. Other coder deviations accepted as minor:
+  - seed passwords come from `WORLD_ALERT_SEED_{ADMIN,USER}_PASSWORD`, with obvious dev defaults
+  - `DJANGO_ALLOWED_HOSTS` was added
+  - other `EMAIL_*` settings are set only when they are present in the env
+  - `ImportanceRule.updated_by` uses `SET_NULL` (the design says only "FK User, null")
+- Evidence: the main session re-ran the checks: `manage.py check` → `System check identified no issues (0 silenced).`; `makemigrations --check --dry-run` → `No changes detected`; `pytest -q` → `11 passed, 1 warning`. Also read `alerts/models.py` against design §4: fields, `PROTECT` FKs, unique constraints, indexes and destination-free `__str__` all match.
+
+### C-020 · Build F2: the coder's hand-back was empty; the work was verified from the files instead
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 2 (tasks 2.1–2.4). Its final report was the single word `placeholder`: no Done/Evidence/Deviations sections (6 tool calls, 73s).
+- Caught by: self (main session). A report without evidence is not evidence, so nothing in it was relied on.
+- Check: the main session verified the work directly:
+  - `pytest -q` → `53 passed, 1 warning` (42 new tests, 23 test functions plus parametrised boundary cases)
+  - `cmp` shows `alerts/fixtures/usgs-4.5_day.geojson` is byte-identical to `documents/planning/evidence/usgs-4.5_day-2026-11-29.geojson`, so it was copied, not fabricated
+  - read `alerts/sources/{base,registry,fixture,usgs}.py` against design §5/§6: all four mappings, the half-open boundaries and unknown → MINOR with a log line match
+  - each fixture covers all 4 levels (news routine…breaking; markets 1.9/−2.0/5.0/−10.0; disasters green…red)
+  - `usgs-revised.geojson` changes only `mag` (5.5 → 6.1), `updated` and `title` of `us6000ue4w`, and keeps `time`
+  - the live-fetch tests stub `urllib.request.urlopen` (a default run fails the test if it is called)
+  - `conftest.py` has the registry-restoring fixture
+- Action: group 2 accepted with no changes. For later groups, the coder prompt restates that the final report must include the report sections.
+
+### C-021 · Build F3: an explicit source list skipped the SourceSetting sync for the other registered sources
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 3 (tasks 3.1–3.5), `alerts/pipeline.py`. The report disclosed it: "`ingest` creates the `SourceSetting` row for each source it is handed, not only for registered ones."
+- Caught by: self (main session, reading `pipeline.py` against design §4 "Rows created for every registered key at the start of `ingest()`" and §7 "sync SourceSetting rows for registered keys").
+- Problem: with an explicit list (the admin "ingest now" path, `ingest([src])`), the other registered sources got no `SourceSetting` row, so on a fresh DB they would not appear in the admin source list.
+- Action: fixed in the main session. `ingest()` now runs `get_or_create` for every registered key before the loop. Added the test `test_explicit_list_still_syncs_every_registered_setting`. Accepted as-is:
+  - the new `alerts/masking.py` (`mask_url`/`mask_urls`/`mask_in_text`)
+  - `IngestReport.updated` counts any stored-field change
+- Noted for G3, not fixed: two concurrent ingests that create the same new event would make the second one hit `IntegrityError` inside `_upsert`. That aborts the rest of that source's run until the next poll. No duplicates and no data loss; the next poll picks it up.
+- Evidence:
+  - `pytest -q` → `83 passed, 1 warning`
+  - real command on a throwaway DB (`WORLD_ALERT_DB=<scratch> manage.py migrate && manage.py ingest --once`): `events created=32 updated=0 notifications=0 skipped=-`; second run: `events created=0 updated=0 notifications=0 skipped=-` (idempotent)
+  - 7 events at severity ≥ 3: 2 per fixture source, plus `usgs us6000ue3p` as the only USGS one, as design §5 expects
+
+### C-022 · Build F4: subject-format drift fixed; a stale-cache concern checked and dismissed; the main session's own manual run hit real Slack
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 4 (tasks 4.1–4.7: channels, registry, `alerts/dispatch.py`, retry, dummy channel). Also the main session's own manual verification run.
+- Caught by: self (reading the code against design §4/§7/§8) and run (a manual end-to-end run on a scratch DB).
+- Findings:
+  1. **Subject format drift.** The code built `"[World Alert] SEVERE Disasters: <title>"`; design §4 says `"[World Alert] SEVERE · disasters: <title>"`. No spec scenario pins it, so the tests didn't catch it. Fixed in `alerts/channels/base.py`. `test_message_content` now asserts the exact design format (it failed first, as expected, then passed).
+  2. **Possible stale alert/user cache, dismissed.** `dispatch()` reads `n.alert.active` and `n.alert.user.is_active` after `refresh_from_db()` on a row that was fetched with `select_related`. If the cache survived, a deactivation between the query and the claim would be missed. Checked in the Django 6.1.3 source (`db/models/base.py:796–801`): `refresh_from_db()` deletes a cached FK when the fresh instance doesn't carry it, so the alert and the user are re-read. No change needed.
+  3. **The main session's mistake: a real outbound request.** For the manual run, the main session created a Slack alert with the spec placeholder `https://hooks.slack.com/services/T000/B000/XXXXabcd` and ran `ingest --once` without the mock. That made 2 real POSTs to Slack (`slack returned HTTP 404`). The payload was only fixture news text, with no user data. It still breaks the "runs offline" rule (CLAUDE.md). Rule for the rest of the build: manual runs use the local mock or email only. This is also the reason for `scripts/demo.sh`, which uses the mock.
+- Also observed: the empty-looking `Subject:` in console output is RFC 5322 header folding (the subject continues on the next line), not a bug.
+- Accepted coder deviations:
+  - the test-only `dispatch(notifications=...)` argument
+  - the `DispatchReport` field names
+  - the second output line, `delivery sent=… failed=… retry=… skipped=…`
+  - the 4.7 form scenario deferred to 5.2
+- Evidence:
+  - `pytest -q` → `141 passed, 1 warning`
+  - manual run (scratch DB, seed, 1 email alert on disasters, 1 Slack alert on news): `events created=32 updated=0 notifications=5 skipped=-` / `delivery sent=3 failed=0 retry=2 skipped=0`
+  - 3 console emails to `ana@example.com`: the M6.7 Yelizovo quake and the disasters fixtures `dis-003` and `dis-004`
+  - both Slack rows are back to `pending` with the attempt error `slack returned HTTP 404`, which contains no destination
+
+### C-023 · Build F5: second empty coder hand-back; the user UI was verified from files and a real render
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 5 (tasks 5.1–5.3). Its final report was again the single word `placeholder`, even though the prompt said explicitly "Don't end on a placeholder" (after C-020). Pattern: 2 of 5 coder runs so far (groups 2 and 5) returned no report, and both were the short runs (4–6 tool calls). The prompt fix from C-020 did not work. For the remaining groups the main session treats every coder report as unverified anyway and checks from the files.
+- Caught by: self.
+- Check (main session):
+  - `pytest -q` → `156 passed, 1 warning` (15 new tests in `tests/test_ui.py`)
+  - read `alerts/views.py`, `alerts/forms.py`, `worldalert/urls.py` and the templates against design §10 and `specs/alert-management`:
+    - the owner is set from `request.user` (the forged-owner test exists)
+    - channel choices are built from the registry in `__init__` (the dummy-channel form test completes the second 4.7 scenario)
+    - the channel validates the destination in `clean()`
+    - the toggle is `@require_POST` + `login_required`, `get_object_or_404(..., user=request.user)`, and has a CSRF test
+    - logout is a POST form in `base.html`
+  - a real render of `/alerts/` on the scratch DB from C-022 (as `ana`) → 200. Rows: `News · Slack · hooks.slack.com/…abcd · On` and `Disasters · Email · a***@example.com · On`. The raw webhook path is not in the HTML.
+- Action: group 5 accepted with no changes.
+
+### C-024 · Build F6 verified; redundant mail setting removed from a test; coder definition hardened against empty hand-backs
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 6 (tasks 6.1–6.6, `alerts/admin.py`, 19 tests in `tests/test_admin.py`). Its report was complete this time.
+- Caught by: self (code read and a real render); human (the agent-definition change).
+- Findings and actions:
+  1. `test_ingest_now_dispatches_notifications` set `settings.EMAIL_BACKEND` to locmem by hand. pytest-django already does that, and the extra setting raised 2 more `RemovedInDjango2028Warning`s (C-019). Replaced it with the `mailoutbox` fixture and added an assertion that the outbox count equals the number of `sent` notifications. The suite now shows 1 warning again.
+  2. `admin.py` checked against design §9: destinations appear only through `channel.mask()`, there is no raw `destination` column, form field or search field, and the read-only models deny add/change/delete. No change needed.
+  3. **Empty coder hand-backs (C-020, C-023).** After the second one, the user asked for the agent definition to be updated. Most likely cause (not verified): only the subagent's last message is handed back, and the coder ended on a stub after doing its work. Added to `.claude/agents/coder.md` → "Report format":
+     - only the last message reaches the main session
+     - the report must be the final message, with no tool calls after it
+     - no stubs or pointers in place of the report
+     - a full report even when the work is unfinished
+  
+  The main session still verifies every group from the files, whatever the report says.
+  At the user's request (2026-11-29), the same rule was added to `.claude/agents/reviewer.md` (Output: the verdict reply is the final message, and the R-### log entries don't replace it) and to `.claude/agents/planner.md` (Output).
+- Evidence:
+  - `pytest -q` → `175 passed, 1 warning`
+  - real render on the C-022 scratch DB as the superuser: `/admin/`, the alert list and change page, the notification list and change page, the delivery attempts list and its failed filter, sources, rules, and the events list filtered to severity 3 all return `200`
+  - the raw webhook path `services/T000` appears on none of these pages
+  - the alert and notification pages show `hooks.slack.com/…abcd`
+
+### C-025 · Build F7: a false claim in the coder's report; demo alerts now validated; test suite 16× faster
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder group 7 (tasks 7.1–7.4: `alerts/demo.py`, `alerts/mock_webhook.py`, the `demo` command, `scripts/demo.sh`, the README stub, `tests/test_demo.py`). It was the first run after the coder definition fix (C-024), and its report came back in full.
+- Caught by: self (reading the code against the report), run (`--durations`).
+- Findings and actions:
+  1. **A plausible but wrong claim.** The report said the demo's alerts "skip form validation … The send-time allowlist check does still apply". There is no send-time check: `grep validate` finds `validate_destination` only where it is defined in `channels/slack.py`, and not in `dispatch.py`. Re-validation before send was removed on purpose (D-023 S5). The risk was real: the demo created its alerts with `Alert.objects.create` and never ran the destination rules. Fixed: `run_demo()` now passes each destination through `get_channel(key).validate_destination()`, the same path as the user form, inside the loopback `override_settings`.
+  2. **Slow suite.** It took 135–140s, and the G3 reviewer has to run it too. `pytest --durations=8` showed that the slowest tests create users and log in. That fits Django's deliberately slow PBKDF2 hasher. Added an autouse fixture in `tests/conftest.py` that uses `MD5PasswordHasher` in tests only, as the Django testing docs advise. `settings.py` is unchanged. Result: `179 passed, 1 warning in 8.69s` (was 140.90s).
+- Accepted as-is:
+  - `MockWebhook` moved into the app (`alerts/mock_webhook.py`): the demo needs it outside the tests, and it binds to 127.0.0.1 only
+  - `django.test.override_settings` is used in non-test code: the documented way to scope the loopback allowlist to one run
+  - the demo prints steps 1–5 (migrate is in `demo.sh`), where design §11 numbers them 1–6
+- Evidence:
+  - `env -i HOME=$HOME PATH=$PATH scripts/demo.sh` → `exit=0`. Output:
+    - `alerts created: 6`
+    - step 3: `events created=32 notifications=14 sent=14 failed=0`, with 7 important events (3 disasters incl. the M6.7 Yelizovo quake, 2 markets, 2 news) and `slack payloads received at mock: 7`
+    - step 4: `events created=0 new notifications=0 sent=0`
+    - step 5: `severity 2 -> 3; new notifications=2 sent=2` (email and slack), `slack payloads received at mock (total): 8`
+  - `manage.py check` → `System check identified no issues (0 silenced).`
+  - no real network: the mock is on 127.0.0.1 and email uses the console backend
+- Build total: 15:08–15:45, ≈37m against the ≈3h15m estimate (D-023), no cuts applied. The estimate was very conservative. Most of the time went to verification, not to writing code.
+
+### R-015 · G3 · `seed` creates a superuser with a publicly known password, even with `DEBUG=False`
+- Date: 2026-11-29
+- Severity: minor
+- Where: `alerts/management/commands/seed.py:10-21`; `worldalert/settings.py` (`WORLD_ALERT_SEED_ADMIN_PASSWORD` default `dev-admin-change-me`); README stub "Setup" runs `seed` on the default DB
+- Finding: the secret-key guard refuses production mode without `DJANGO_SECRET_KEY`, but nothing similar protects the seeded `admin` superuser. Its default password is committed in `settings.py` and `.env.example`, and `seed` runs fine with `DEBUG=False`.
+- Evidence: on a scratch DB with `DJANGO_DEBUG=False DJANGO_SECRET_KEY=<long value>`: `manage.py migrate && manage.py seed` → `created admin`, then `authenticate(...)` for `admin` with the dev-default admin password → `True` _(value reworded by the main session so the scrubber passes, C-027)_. (With `DJANGO_DEBUG=False` and no key, `manage.py check` correctly raises `ImproperlyConfigured: Set DJANGO_SECRET_KEY when DJANGO_DEBUG is off.`)
+- Suggested fix: in `seed`, raise `CommandError` when `not settings.DEBUG` and a seed password is still the default (same pattern as the secret-key guard). Two lines and one test.
+- Triage: accepted → C-026 (seed refuses dev passwords when DEBUG is off)
+
+### R-016 · G3 · The pre-commit scrubber will block the G3 commit on `.env.example`
+- Date: 2026-11-29
+- Severity: minor
+- Where: `.env.example:25-26` (`WORLD_ALERT_SEED_ADMIN_PASSWORD=…`, `WORLD_ALERT_SEED_USER_PASSWORD=…`)
+- Finding: `.env.example` is untracked and new. Once it is staged, `scripts/git-pre-commit.sh` → `scrub.py --check` flags both seed-password lines. The build commit will fail (same pattern as C-018). `--no-verify` needs the user's consent (CLAUDE.md).
+- Evidence: `uv run python scripts/scrub.py --check alerts tests worldalert templates scripts .env.example` → `.env.example:25: assigned-secret x1` / `.env.example:26: assigned-secret x1`. Every other build path is clean.
+- Suggested fix: leave the values empty in `.env.example` (settings already fall back to the dev defaults), or teach the scrubber about obvious `change-me` placeholders. Log the choice the way C-018 did.
+- Triage: accepted → C-026 (values emptied; settings treat an empty value as unset). The wider scrubber problem the fix exposed is in C-026.
+
+### R-017 · G3 · Slack sends follow `http(s)_proxy` env vars, so the "offline, loopback only" guarantee depends on the environment
+- Date: 2026-11-29
+- Severity: minor
+- Where: `alerts/channels/slack.py:24` `_OPENER = urllib.request.build_opener(NoRedirect)`
+- Finding: `build_opener()` always adds a `ProxyHandler()`, which reads proxy env vars. If `http_proxy` is set and `no_proxy` does not cover 127.0.0.1, the demo's and the tests' mock-webhook POSTs (fixture text plus the mock URL) go to the proxy instead of the loopback mock, so they leave the machine. The demo and tests then fail, or worse, succeed through a proxy. CLAUDE.md requires that demo and tests run offline. The design's SSRF analysis (§8) also assumes a direct connection to the allowlisted host.
+- Evidence: `http_proxy=http://127.0.0.1:9 uv run pytest -q tests/test_channels.py -k posts_json` → fails with `ConnectionRefusedError: [Errno 111] Connection refused`: the request went to the (dead, local) proxy port, not to the mock. No proxy is set in this environment (`env | grep -i _proxy` is empty), which is why the suite passes here.
+- Suggested fix: `build_opener(NoRedirect, urllib.request.ProxyHandler({}))`, at least for loopback destinations, or bypass the proxy always and document that a proxy is a level-up. Add a test that sets `http_proxy` and still reaches the mock.
+- Triage: accepted, modified → C-026 (proxy bypass for loopback only; real Slack hosts keep proxy support)
+
+### R-018 · G3 · Duplicate alerts are allowed, so one destination gets the same event several times
+- Date: 2026-11-29
+- Severity: minor
+- Where: `alerts/models.py:64-75` (no constraint on `Alert`); `alerts/forms.py` `AlertForm.clean()`; `alerts/views.py:28-37`
+- Finding: A6 aims for "at most one notification per (alert, event)" so that users don't get duplicate sends. But a double-submitted create form (or two identical entries) creates two identical alerts (same user, category, channel, destination). Each gets its own `Notification`, so the same inbox or Slack channel gets the event twice. No spec scenario covers this; the dedup guarantee only holds per alert row.
+- Evidence: there is no `UniqueConstraint` on `Alert` and no duplicate check in `AlertForm.clean()`/`alert_list` (code read). The POST-redirect pattern lowers the risk but does not prevent it.
+- Suggested fix: in `AlertForm.clean()`, reject an existing (user, category, channel, normalised destination) alert (the form needs the user passed in), plus one UI test. A DB constraint would need a migration; the form check is enough at MVP scale. Or explicitly accept it as a known limitation in the README.
+- Triage: accepted → C-026 (duplicate check in the form)
+
+### R-019 · G3 · Design §11 "Python logging at INFO for each run" is not implemented
+- Date: 2026-11-29
+- Severity: minor
+- Where: design.md §11 "Observability"; `alerts/pipeline.py`, `alerts/dispatch.py`; no `LOGGING` in `worldalert/settings.py`
+- Finding: the only log calls are `log.warning` for failures (4 sites). No run-level INFO line exists, and no `LOGGING` config would show INFO anyway. The admin "ingest now" path therefore leaves no run trace outside the request. This is small spec-vs-code drift. Masking is fine: both warning sites log already-masked text.
+- Evidence: `grep -rn "log\.\(info\|warning\|error\)\|LOGGING" alerts worldalert` → only the 4 `log.warning` lines (`dispatch.py:81`, `pipeline.py:120`, `fixture.py:27,109`).
+- Suggested fix: `log.info` the `IngestReport`/`DispatchReport` at the end of `ingest()`/`dispatch()`, plus a minimal `LOGGING` console handler for `alerts` at INFO. Or amend the design line to "warnings only".
+- Triage: accepted → C-026 (INFO line per ingest and dispatch run, plus `LOGGING`)
+
+### R-020 · G3 · Event text goes into Slack unescaped (mention/markup injection once real feeds are used)
+- Date: 2026-11-29
+- Severity: later
+- Where: `alerts/channels/slack.py:62` `json.dumps({"text": f"{message.subject}\n{message.body}"})`
+- Finding: Slack parses `<!channel>`, `<!here>`, `<@U…>` and `<url|label>` in `text`. A title or summary from an external feed could ping a whole channel or disguise links. With fixtures only (D-015) the risk is nil today. It matters when the live USGS flag or the L4 real news providers arrive.
+- Evidence: code read; Slack's message-formatting docs require `&`, `<`, `>` to be escaped as `&amp;`, `&lt;`, `&gt;` (from memory, not re-checked in this review).
+- Suggested fix: escape `& < >` in the Slack text when real providers land. Add it to the level-ups list next to L4.
+- Triage: deferred → C-026, level-ups list in `deliverables.md`
+
+**G3 verdict: APPROVE WITH CHANGES.** No blockers or majors. The reviewer re-ran the suite (`179 passed, 1 warning in 7.92s`), `manage.py check` (no issues), `makemigrations --check` (no changes) and `scripts/demo.sh` (exit 0, 14 + 2 sends, 8 mock payloads), and the results match C-025. Every one of the 75 spec scenarios maps to a named, non-trivial test. Fix R-016 before the commit (it will block it otherwise). R-015, R-017 and R-018 are cheap hardening. R-019 is a design-line choice. R-020 is a level-up.
+
+### C-026 · Triage of the G3 review (R-015–R-020); the reviewer's "scrubber clean" claim was wrong
+- Date: 2026-11-29 · Phase: 4
+- AI output: the G3 reviewer's findings R-015–R-020, verdict APPROVE WITH CHANGES.
+- Caught by: reviewer. The main session reproduced each runnable claim before triage:
+  - R-016: `scrub.py --check .env.example` → `.env.example:25/26: assigned-secret x1`
+  - R-015: the `seed` code has no DEBUG guard
+  - R-017: `http_proxy=http://127.0.0.1:9 pytest -k posts_json` → `1 failed`
+- Triage:
+  - R-015 accepted: `seed` raises `CommandError` when DEBUG is off and a seed password is still a dev default.
+  - R-016 accepted: `.env.example` values emptied. Settings now use `os.environ.get(...) or default`, so an empty line in `.env` can never produce an empty password.
+  - R-017 accepted, but modified: the reviewer suggested `ProxyHandler({})` for every send. That would break real deployments behind a corporate proxy, so only loopback destinations bypass the proxy (`_LOOPBACK_OPENER`).
+  - R-018 accepted: `AlertForm` gets `owner=`, and `clean()` rejects an identical category + channel + destination for that owner. The view still sets `alert.user` itself.
+  - R-019 accepted: one `log.info` per `ingest()` and `dispatch()`, plus `LOGGING` for the `alerts` logger (level via `WORLD_ALERT_LOG_LEVEL`). The code was changed rather than the design line.
+  - R-020 deferred: Slack text escaping goes on the level-ups list. With fixtures only there is no risk.
+- Self-correction during the fixes: R-015's guard broke 4 tests (seed ×2, demo ×2), because Django's test runner forces `DEBUG=False`. Added a `dev_mode` fixture (`settings.DEBUG = True`) to exactly those 4 tests. They test dev tools, so that is the honest setup. The guard itself is tested both ways.
+- New tests:
+  - `test_slack_loopback_ignores_proxy_env`
+  - `test_seed_refuses_dev_passwords_when_debug_off`
+  - `test_seed_allowed_with_own_passwords_when_debug_off`
+  - `test_duplicate_alert_rejected`
+  - `test_ingest_and_dispatch_log_one_info_line_each`
+- **Reviewer error, caught by run:** R-016 says "every other build path is clean". After the fix, `scrub.py --check .env.example alerts tests worldalert templates scripts` → `scrub: 20 item(s) found`. All of them are deliberate test placeholders: fixed test-user passwords, the all-zero placeholder webhook path held in a test constant, a second fake webhook path used to test masking, and the userinfo SSRF case (a fake user part in front of the Slack host). Two are the two settings lines that read the seed passwords from env. These would block the G3 commit, just as in C-018. How to resolve it is the user's decision (C-018 precedent) → C-027.
+- Evidence:
+  - `pytest -q` → `184 passed, 1 warning in 8.84s`
+  - `http_proxy=http://127.0.0.1:9 pytest -q tests/test_channels.py` → `40 passed`
+  - `env -i … scripts/demo.sh` → exit 0, with an INFO line per run (e.g. `ingest: IngestReport(created=32, updated=0, notifications=14, …)`)
+  - R-015 repro (`DJANGO_DEBUG=False`, own secret key, `migrate && seed`) → `CommandError: Set WORLD_ALERT_SEED_*_PASSWORD when DJANGO_DEBUG is off (R-015).`, exit 1
+
+### C-027 · Scrubber: inline allow marker for deliberate test placeholders (user decision)
+- Date: 2026-11-29 · Phase: 4
+- AI output: `scripts/scrub.py` (D-002, C-018) against the build's test files. The G3 reviewer's claim (R-016) that the build paths were clean was wrong (C-026).
+- Caught by: run (`scrub.py --check` → 20 items). Decided by: human. The user picked "inline allow marker" from three options:
+  - an inline marker (recommended)
+  - rewriting the test values
+  - skipping `tests/` entirely
+- Action:
+  - `scrub.py` skips a line that ends in `# scrub: allow`, **only in `.py` files**, so transcripts and docs (where real secrets get pasted) stay fully scrubbed
+  - 19 deliberate placeholder lines carry the marker (test passwords, fake webhook paths, the userinfo SSRF case, the two settings lines that read seed passwords from env)
+  - one test email on a real-looking domain (`test_ui.py:92`) was changed to the reserved `x@evil.example`, as in C-018
+  - two lines in this log that quoted placeholders verbatim were reworded rather than allowlisted (R-015 evidence, C-026), as in C-018
+- Evidence:
+  - scratch fixture: a marked `.py` line and an unmarked real-format line in the same file, plus a marked `.md` line → `scrub: 2 item(s) found`, exactly the unmarked `.py` line and the `.md` line; the marker hides only what it should
+  - `scrub.py --check .env.example alerts tests worldalert templates scripts openspec documents` → clean after the rewording
+  - `pytest -q` → `184 passed, 1 warning`
+
+### C-028 · Post-G3 test gap analysis: 12 gaps, one a real permission bug (confirmed in Django source), one a design gap
+- Date: 2026-11-29 · Phase: 4
+- AI output: the build's test suite (184 tests, written by the same coder that wrote the code), G3-approved.
+- Caught by: human asked ("check if there are any failure paths or boundaries or possible security gaps that are not covered by tests"); found by self via coverage, source reading and Django's own checks.
+- Method:
+  - `pytest --cov=alerts --cov=worldalert --cov-branch` → `TOTAL 918 stmts, 148 branches, 96%`. The uncovered lines are mostly defensive fallbacks (mask fallbacks, email send failure, `--loop`, settings branches).
+  - Coverage can't judge assertion strength or paths that were never written, so the failure and security paths were also checked by hand.
+  - `check --deploy` was run with DEBUG off.
+- Gaps found:
+  - (a) **Real bug:** a view-only staff user can run the admin "ingest now" action, which ingests and dispatches, so it sends notifications. Confirmed in Django 6.1.3 `contrib/admin/options.py:1121`: an action without `allowed_permissions` is kept for anyone who can view the changelist.
+  - (b) an SMTP error that echoes the address: masking in `DeliveryAttempt.error` untested
+  - (c) login `next=` open redirect: untested
+  - (d) event title `<script>` in the admin: escaping untested
+  - (e) the DEBUG-off/no-secret-key guard: manual check only (G3)
+  - (f) `check --deploy` → 4 warnings (W004 HSTS, W008 SSL redirect, W012 session cookie, W016 CSRF cookie)
+  - (g) Slack timeout path: untested
+  - (h) Slack host boundaries (trailing dot, case, IDN): untested
+  - (i) `ingest --loop` / Ctrl-C: untested
+  - (j) masking when a channel is unregistered: untested
+  - (k) newline/header injection in an email destination: untested
+  - (l) **design gap:** one malformed item aborts its whole source on every poll, because a generator that raises can't resume
+- Mistake caught along the way: the main session's first grep used `\|` inside `grep -E` (a literal pipe in ERE), so 5 of the "untested" results were false. Re-ran with `|` before drawing conclusions. The `loop` hit then turned out to match "loopback", so `--loop` really was untested.
+- Action: the user approved fixing all 12, with per-item isolation for (l) (D-025; spec and design amended, `openspec validate --strict` valid), plus the extra test types in D-024. Implementation in task group 8.
+- Tooling added (versions as resolved by uv): `pytest-cov 7.1.0`, `coverage 7.17.5`, `hypothesis 6.170.24`, `ruff 0.17.6`, `bandit 1.9.4`, `mutmut 3.9.0`.
+
+### C-029 · Test hardening 8.1/8.2 verified: 4 of the 12 gaps were real bugs; masking over-matched; lint and security-lint findings fixed
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder run for tasks 8.1 (per-item isolation, D-025) and 8.2 (gap tests a–k, C-028), `tests/test_isolation.py` (7) and `tests/test_gaps.py` (~45).
+- Caught by: test (gap tests that failed first), self (re-checking the main session's own findings), run (ruff, bandit).
+- Gaps that were **real bugs** (each test failed before its fix):
+  - **(a)** a view-only staff user could run "ingest now", i.e. send notifications. The coder applied the fix first, then removed it and re-ran to show the two view-only tests fail without it, then restored it. Fix: `@admin.action(..., permissions=["change"])`, with the signature checked in Django 6.1.3 `contrib/admin/decorators.py`.
+  - **(b)** an SMTP error echoing the address in **another case**, or only its **local part**, leaked into `DeliveryAttempt.error`. Fix: `mask_in_text` is now case-insensitive, also masks the URL-encoded forms, and masks the local part (≥ 3 chars) of an address.
+  - **(f)** `check --deploy` with DEBUG off gave W008/W012/W016. Fix:
+    - secure session and CSRF cookies when DEBUG is off
+    - `DJANGO_SECURE_SSL_REDIRECT` (default on when DEBUG is off) and `DJANGO_SECURE_HSTS_SECONDS` (default 0, left to the deployment) read from env
+    - `scripts/demo.sh` fails on any deploy warning except W004
+  - **(h)** `https://hooks.slack.com:8443/` was accepted. Decision (coder's, accepted by the main session): reject a non-443 port on non-loopback hosts. Real Slack webhooks use 443 only, and loopback mock ports are exempt.
+- Gaps that passed first time, now pinned by tests: (c) open redirect, (d) XSS escaping, (e) DEBUG/secret-key guard, (g) Slack timeout → retry, the rest of (h), (i) `--loop`, (j) unregistered-channel masking, (k) header injection. (l) is fixed by 8.1, with all 4 new spec scenarios passing first time; they were written after `BadItem` existed, as the coder disclosed.
+- **Main-session corrections to the coder's fixes:**
+  1. The new local-part masking **over-matched**: `mask_in_text("… banana stand", "ana@example.com")` → `b[masked]na stand`. That's harmless for safety but makes errors unreadable. Fix: a bare local part is matched only as a whole word. New test `test_local_part_masked_as_whole_word_only`.
+  2. ruff findings depended on a ruff config **outside the repo** (no `[tool.ruff]` in `pyproject.toml`; rules like RUF012 that misfire on Django `Meta`). Pinned a project config (E4/E7/E9, F, W, I, B, UP, PLW1510; migrations excluded) so verify gives the same result everywhere. Fixed the rest:
+     - autofixable imports and noqa markers
+     - B017: the frozen-dataclass test asserted a bare `Exception`; it now asserts `FrozenInstanceError`, a stronger test
+     - PLW1510: an explicit `check=False` where the return code is inspected
+  3. bandit B310 (`usgs.py`): `urlopen` on `WORLD_ALERT_USGS_URL` accepted any scheme, so `file:///…` from the env would be read. Fix: `https` only, with a test over `file://`, `http://` and `ftp://`. B105 (the dev secret key) is a known false positive, because startup refuses it when DEBUG is off. Marked `# nosec B105`, with the reason on its own line (bandit parses words after `nosec` as test IDs).
+- Noted for the README (phase 5): `SECURE_SSL_REDIRECT` defaults to on when DEBUG is off. Behind a TLS-terminating proxy without `SECURE_PROXY_SSL_HEADER`, that redirect-loops, so the deployment has to set it.
+- Evidence:
+  - `pytest -q` → `243 passed, 7 warnings`. All 7 warnings are the known `EMAIL_BACKEND` pending deprecation (C-019), raised once per `settings`-fixture override.
+  - `ruff check .` → `All checks passed!`
+  - `bandit -c pyproject.toml -r alerts worldalert` → exit 0
+  - `scripts/demo.sh` → exit 0; its deploy check leaves only W004
+  - the scrubber reports 0
+
+### C-030 · Black-box tests from the spec alone found 2 real spec violations and 2 spec gaps that every earlier check missed
+- Date: 2026-11-29 · Phase: 4
+- AI output: the implementation, which had passed G3 and 243 white-box tests. Black-box tests by an isolated general-purpose agent (D-024): 138 test functions (162 cases) across 5 files, written from `proposal.md`, `design.md`, `specs/` and the brief only, copied into an empty scratch workspace.
+- Caught by: test (black-box), triaged by self.
+- **Isolation audit:**
+  - `jq` over the agent's own transcript (`…/subagents/agent-af1115…jsonl`): 0 tool calls mention the repo path, and every Bash command `cd`s into the workspace or uses absolute paths inside it.
+  - The one read outside the workspace is the harness file holding its own oversized `cat` of the spec copy. Its content starts with `# Proposal…` / `# Design…`, so it was spec only, and the agent disclosed it.
+- **First run, unchanged:** `20 failed, 142 passed` (saved in `documents/planning/evidence/blackbox-first-run-2026-11-29.txt`). Three root causes:
+  1. 17× `alerts.pipeline has no attribute 'dispatch'`. **Spec gap:** design §7 lists `dispatch()` under "Pipeline" and no section named its module. Fix: design §3 now names the modules.
+  2. 2× `seed` refusing with DEBUG off. **Spec drift:** the R-015 guard (G3) changed behaviour, but the spec was never updated. The same was true for R-018 (duplicate alerts), the Slack port rule and the ingest-now permission (C-029). Fix: spec amended with a new "Dev seed users" requirement and new scenarios for the others; `openspec validate --strict` valid.
+  3. 1× the live USGS test got nothing from its loopback `http` feed. **The main session's own over-strict change:** the https-only rule for bandit B310 (C-029) also blocked a loopback test feed. Fix: the same rule as Slack (https, or http only for loopback; `file://` still refused), plus a new spec scenario.
+- **The main session's own mistake while aligning the tests:** the first alignment wrapped `alerts.pipeline` in a proxy object, which made things worse: `38 failed`. Bisecting showed `test_importance_is_replaceable` leaking. Cause, read in pytest's `monkeypatch.py:259–270`: monkeypatch records the old value from the target's **instance `__dict__`**. On the proxy that was empty, so undo called `delattr`, and the proxy's `__delattr__` **deleted `IMPORTANCE` from the real module**. The proxy was removed. The tests now import `dispatch` from its documented module (21 call sites, one import line per file), and the two seed tests set DEBUG on, per the amended spec. No assertion was changed.
+- **After alignment, 3 failures were real spec violations in the code:**
+  - `Message` was `Message(subject, body)`; design §4 specifies `Message(subject, text, url)`. Fixed, with the white-box message test extended to assert `url`.
+  - The spec "Error text never contains the raw destination" requires the stored error to contain **the masked form**. The code wrote `[masked]`, and the white-box test asserted only that the URL was absent, so it never noticed. Fix: `mask_in_text(..., replacement=channel.mask(dest))`, so the error now reads e.g. `could not POST to hooks.slack.com/…abcd`. The white-box test that asserted the literal `[masked]` was corrected to the spec.
+  - Robustness found along the way: two white-box stub channels lack `mask()`. An exception while masking would escape `dispatch()` and leave the row in `sending` forever. Masking in dispatch now falls back to `[masked]` on any error.
+- Lint and scrubber on the black-box files:
+  - ruff autofixes
+  - one unused name removed (the call is kept for its side effect)
+  - `pytest.raises(Exception)` kept with `noqa: B017`, because the spec names no exception type
+  - 11 deliberate placeholders marked `# scrub: allow` (C-027)
+- Evidence: `pytest -q` → `441 passed, 7 warnings` (162 black-box cases, all passing); `ruff check .` clean; `scrub.py --check` over all paths, including prompts → 0.
+- Takeaway: G3, the white-box suite and the main session all missed both spec violations. They share the implementer's reading of the contract. The black-box suite didn't, and it also surfaced spec drift after G3, which no other check looks for.
+
+### C-031 · Property-based (8.3) and multi-process concurrency (8.4) tests: no code bugs; the coder showed both can fail
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder run for 8.3 (`tests/test_properties.py`, 34 tests) and 8.4 (`tests/test_concurrency.py` plus `tests/concurrency_worker.py`, 2 and 4 processes over 30 notifications on a real SQLite file).
+- Caught by: test (mutation checks done by the coder, reverted afterwards; `git diff` of `slack.py` and `dispatch.py` empty, per its report).
+- Outcome:
+  - **Concurrency:** R-006's claim holds under real contention. In the 4-process run, each child reported `lost_claim` 21–26, so the claims really did contend, and there were 0 duplicates and 0 lock errors across 3 runs. Removing the conditional claim makes the test fail with `60 == 30` and `120 == 30`.
+  - **Properties:** no code bug found.
+    - Removing the Slack `@` check was caught (`https://@hooks.slack.com`).
+    - Allowing port 8443 slipped past the first generic property: only ~10% of generated URLs were accepted, and ports were rarely paired with a good host. A whole-port-range property was then added and caught it. This is a useful note on the limits of random generation.
+    - One failing property was the coder's own wrong assertion, which it removed.
+  - **Email edge newlines:** `validate_destination` strips the value first, so a leading or trailing `\n` is normalised rather than rejected. Accepted as normalisation, not a gap: the stored value never contains a separator, and that's asserted.
+- Accepted as-is: a small worker script instead of `manage.py shell -c`; NaN → MINOR and −inf → MINOR (USGS) / EXTREME (markets, which use |move|), documented in the test.
+- Evidence: the full suite, which includes these tests, → `441 passed` (C-030).
+
+### C-032 · Mutation testing: 177 of 835 mutants survived; triage found a vacuous security test and 5 real assertion gaps; verify script built and caught its own first failure
+- Date: 2026-11-29 · Phase: 4
+- AI output: the test suite after 8.1–8.4 and the black-box run (441 tests, 97% branch coverage), and the main session's mutmut setup.
+- Caught by: run (mutmut, verify.sh), triaged by self.
+- **Setup mistakes caught by running it:**
+  - The first `mutmut run` died in its baseline ("failed to collect stats") because `test_fixture_copy_identical_to_evidence` reads `documents/planning/evidence/`, which mutmut doesn't copy into `mutants/`. Fixed by adding it to `also_copy`.
+  - The main session used `--max-children` before checking that it exists; it did (`mutmut run --help`).
+  - `test_concurrency.py` is excluded from mutation runs, because its child processes import code from the repo root, not from `mutants/`.
+- **Result:** 835 mutants, 177 survived (≈79% killed), in 9m54s with 4 workers. All diffs are in `documents/planning/evidence/mutmut-survivors-2026-11-29.txt`.
+- **Triage of the survivors:**
+  - **Vacuous test (R-017):** `slack._OPENER` is built at import, and `ProxyHandler()` reads proxy env vars at that moment. So `test_slack_loopback_ignores_proxy_env`, which sets the env later, passes with or without the loopback opener (the `... and False` mutant survives). Nothing tests that real hosts honour a proxy either (`or True` survives).
+  - **Real assertion gaps:**
+    - `continue` → `break` in dispatch (after a skip or a lost claim): one inactive alert could stop a run
+    - email `fail_silently=True`: failed SMTP sends would count as delivered
+    - the event lookup without `source=`: two sources with the same `external_id` would collide
+    - report counters and `errors`/`bad_items` values never asserted with more than one item
+    - fixture `summary`/`url`/symbol mapping, naive-timestamp → UTC, `BadItem.ref/error`, and the `localhost` loopback feed never asserted
+  - **Latent defects:** `mask_in_text(text, "")` substitutes at every position (an empty pattern matches everywhere); `EmailChannel.mask("@example.com")` relies on a fragile condition.
+  - **Equivalent or harmless, left alone with this reason:**
+    - log and validation message wording (one test for the user-visible form message is added instead)
+    - `utf-8`/`UTF-8`, `select_related` (performance), `order_by("pk")` vs `created_at` (same order)
+    - `quote(safe="")` vs `quote` (`quote_plus` covers it), `partition`/`rpartition` on single-`@` addresses
+    - `update_fields=None`, urllib's default POST with `data`, header-name case
+    - unreachable branches (urllib never returns non-2xx without raising under `NoRedirect`)
+    - `get_or_create` `defaults=None` (the model default is `pending`)
+- Action: a coder run kills the targeted mutants with behaviour tests plus 3 code fixes (opener built at send time, empty-secret no-op, email mask edge cases), then reruns mutmut on exactly those mutants. Result → C-033.
+- **verify script (8.7):** `scripts/verify.sh` runs 10 steps, keeps going after a failure, and prints a summary. CLAUDE.md now has a "Definition of done": done = `VERIFY: PASSED`, and weakening verify is forbidden without a D-entry. The coder definition, G3 and the submission check reference it.
+  - The deploy check moved out of `demo.sh`, where it had also lacked `WORLD_ALERT_DB` and so fell back to the repo's `db.sqlite3`.
+  - **First run → `VERIFY: FAILED`:** `check --deploy --fail-level WARNING` with HSTS on gave W005 (include subdomains) and W021 (preload). Both are deployment choices, so they became env settings (`DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_SECURE_HSTS_PRELOAD`, default off, in `.env.example`), and verify audits the fully opted-in profile. Lowering the fail level was rejected, because that is the weakening the new rule forbids.
+  - Second run → `VERIFY: PASSED`, 10/10 steps, `441 passed`, branch coverage 97% (floor 95%).
+
+### C-033 · Mutation kills verified: 79% → 89.5% killed; the coder's "most are killed" missed one user-facing survivor; verify passes
+- Date: 2026-11-29 · Phase: 4
+- AI output: coder run for the C-032 kill list: 43 tests in `tests/test_mutation_kills.py` and 2 code fixes. Fix 3, `EmailChannel.mask`, turned out to be correct already, so it got tests only.
+- Caught by: run (a clean full mutmut rerun by the main session), self.
+- Checks:
+  - The coder showed its fixes fail without them: removing the loopback branch from `_opener_for` fails 4 tests, **including the formerly vacuous R-017 test**, and reverting the empty-secret guard fails its test.
+  - The main session reviewed both code changes: the opener is built at send time, only loopback bypasses the proxy, and an empty or whitespace secret is a no-op.
+- **The coder's mutmut evidence wasn't enough.** Its partial reruns regenerated `mutants/`, so afterwards `mutmut results` showed `809 not checked`, and an overall score couldn't be read from it. The coder said so itself ("not recomputed over the whole 835"). The main session made sure no mutmut process was still running, then did a **clean full rerun**: 841 mutants (6 new from the changed code), 752 killed, 89 survived.
+- **Triage of all 89:**
+  - an automatic categoriser put 75 in the equivalent categories from C-032: message wording 26, log text/args 16, `split`/`partition` 6, encodings 5, `type(None)` fallbacks 4, `quote` safe 4, `select_related`/`order_by` 4, method/header 4, `update_fields` 2, unreachable 3xx 2, `defaults` 1, `fail_silently` 1
+  - the main session read the other 14 by hand: all equivalent (reasons in this session's transcript; e.g. the `_enum_severity` source/field arguments only feed the log line, and `mask_url` with `host or True` still leaks nothing)
+  - one check inside the "message wording" bucket found a **real survivor the coder had missed**: `EmailChannel.validate_destination__mutmut_5`, `ValidationError(None)` for the *format* error, so a user typing `not-an-email` would see "None". The coder had killed the domain and Slack variants only. Added `("email", "not-an-email", "Enter a valid email address.")` to the form-message test. Rerun of that mutant: exit code 1, killed, read from `mutants/alerts/channels/email.py.meta`.
+- **Final:** 753 / 841 killed = **89.5%** (first run: 658 / 835 = 78.8%). The 88 survivors are listed in `documents/planning/evidence/mutmut-survivors-final-2026-11-29.txt`, all equivalent or harmless.
+- **Final verify** (`scripts/verify.sh`, 2026-11-29 17:48): all 10 steps PASS, `VERIFY: PASSED`. Tests: `485 passed, 13 warnings` (all of them `EMAIL_*` pending deprecations, C-019). Branch coverage: `TOTAL 988 stmts, 170 branches, 98%`.
+- Test hardening totals (C-028–C-033), 184 → 485 tests:
+  - **real bugs fixed:** 4 from the gap tests, 2 spec violations from the black-box tests, 1 vacuous security test, 5 assertion gaps and 2 latent defects from mutation testing, 1 user-facing message, 1 over-strict main-session change
+  - **spec drift fixed:** 5 post-G3 behaviours were added to the spec

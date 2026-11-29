@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My alerts · World Alert{% endblock %}
+{% block content %}
+<h1>My alerts</h1>
+{% if rows %}
+<table>
+<tr><th>Category</th><th>Channel</th><th>Destination</th><th>State</th><th></th></tr>
+{% for row in rows %}
+<tr{% if not row.alert.active %} class="off"{% endif %}>
+<td>{{ row.alert.get_category_display }}</td>
+<td>{{ row.channel_label }}</td>
+<td>{{ row.masked }}</td>
+<td>{% if row.alert.active %}On{% else %}Off{% endif %}</td>
+<td><form method="post" action="{% url 'alert-toggle' row.alert.pk %}">{% csrf_token %}<button type="submit">{% if row.alert.active %}Turn off{% else %}Turn on{% endif %}</button></form></td>
+</tr>
+{% endfor %}
+</table>
+{% else %}
+<p>You have no alerts yet.</p>
+{% endif %}
+<h2>New alert</h2>
+<form method="post" action="{% url 'alert-list' %}">{% csrf_token %}
+{{ form.as_p }}
+<button type="submit">Create alert</button>
+</form>
+{% endblock %}

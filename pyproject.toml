@@ -1,0 +1,52 @@
+[project]
+name = "world-alert"
+version = "0.1.0"
+description = "Internal service for configurable alerts on important world events"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django>=6.1,<6.2",
+]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.9.4",
+    "hypothesis>=6.170.24",
+    "mutmut>=3.9.0",
+    "pytest>=8",
+    "pytest-cov>=7.1.0",
+    "pytest-django>=4.14,<4.15",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "worldalert.settings"
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["mutants", "alerts/migrations"]
+
+[tool.ruff.lint]
+# Pinned here so verify.sh gives the same result on every machine (C-029). Security linting is bandit's job.
+select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "PLW1510"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "mutants", ".venv", "alerts/migrations"]
+
+[tool.mutmut]
+# Bounded mutation run (D-024, task 8.5): core logic only. Keys checked against mutmut 3.9.0's configuration.py.
+source_paths = ["alerts/"]
+only_mutate = [
+    "alerts/masking.py",
+    "alerts/channels/slack.py",
+    "alerts/channels/email.py",
+    "alerts/pipeline.py",
+    "alerts/dispatch.py",
+    "alerts/sources/usgs.py",
+    "alerts/sources/fixture.py",
+]
+also_copy = ["worldalert/", "templates/", "manage.py", "documents/planning/evidence/"]
+# Child processes in test_concurrency import from the repo root, not mutants/, so they can't test mutants.
+pytest_add_cli_args_test_selection = ["tests/", "--ignore=tests/test_concurrency.py"]

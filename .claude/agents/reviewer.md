@@ -46,6 +46,8 @@ Append to `documents/ai-review-log.md` (this is the only file you may edit; appe
 - Triage: _pending (main session)_
 ```
 
+**Only your last message reaches the main session.** Earlier messages and tool output are not passed on. Coder hand-backs twice held only the word `placeholder` (C-020, C-023). So the reply below is your **final message**, with **no tool calls after it**. It must be the complete reply itself: not a stub, a placeholder, "see above", or "see the review log". The R-### entries in the log do not replace it. If you can't finish the review, still send a full reply that says what you checked and what you didn't.
+
 Then reply with:
 - the verdict (`APPROVE`, `APPROVE WITH CHANGES` or `REJECT`)
 - the list of R-### IDs, most severe first

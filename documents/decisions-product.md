@@ -184,3 +184,18 @@ Template:
 - Why: same user-visible functionality, fewer fields, settings and code paths. The estimate drops from ≈3h55m to ≈3h15m (unverified), which leaves a margin against ~3h50m available.
 - Revisit if: users need real deletion (privacy) → add a soft delete; operators change the allowlist on a live system → add re-validation before send (S5 as a level-up).
 - Decided by: user (asked for the pass, approved all seven); AI (identified the items)
+
+## D-025 · Per-item error isolation in ingest (amends design §7)
+- Date: 2026-11-29 · Phase: 4 · Status: accepted (amends D-017's pipeline; design §7 "per-source isolation")
+- Context: the post-G3 test gap analysis (C-028) found that one malformed item aborts its whole source on every poll. For example, a USGS feature missing `title` raises `KeyError` inside the adapter's generator, so one bad record blocks that feed permanently. A generator that raises can't be resumed, so a `try` in the pipeline alone can't skip just that item.
+- Options:
+  - (a) keep per-source isolation and document the limit
+  - (b) adapters catch per-item normalisation errors and yield a `BadItem(ref, error)` marker; the pipeline counts them and also wraps each item's storage in its own `try`
+  - (c) split the Source protocol into `fetch_raw()` + `normalise(raw)` so the pipeline owns per-item handling
+- Decision: (b).
+  - A bad item is skipped and counted (`IngestReport.bad_items`), and the other items of the same source are still ingested.
+  - The source's `last_error` records the count and the first error, masked.
+  - A source that raises (when called, or mid-iteration for a third-party generator) is still isolated per source, as before.
+- Why: (b) fixes the real-data failure mode with a small change and leaves the Source protocol's shape (one `fetch()`) unchanged. (c) is cleaner but changes every adapter and the plugin contract. (a) leaves a known way for a feed to stop updating silently. The per-item storage `try` also covers the C-021 concern (a concurrent insert of the same new event aborting the rest of that source's run).
+- Revisit if: third-party sources become common. Then move to (c), so that per-item isolation doesn't depend on each adapter's discipline.
+- Decided by: user (chose per-item isolation); AI (the mechanism)

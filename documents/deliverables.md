@@ -45,9 +45,9 @@ Scope gets detailed in P3 and fixed at G1. This is the minimum shape:
 | ID | Deliverable | Location | Phase | Status |
 |---|---|---|---|---|
 | M1 | Architecture and data model: event sources, the "importance" / matching model, the channel abstraction (how a new channel is added), admin scope | `openspec/changes/add-world-alert-mvp/design.md` (single source, no duplicate doc) | 3 | done, G2 passed (C-015–C-017, D-021–D-023) |
-| M2 | OpenSpec spec and change proposal (one change, two at most) | `openspec/changes/add-world-alert-mvp/` | 3–4 | specs + tasks done; implementation in phase 4 |
-| M3 | Working MVP (Tier 0 F1–F7, D-018/D-019): users define alerts; events come in from at least one source (fixture/replay at minimum); matching; delivery via email **and** Slack through a shared channel interface; an admin view | `src/` (TBD) | 4 | todo |
-| M4 | Tests and a verification loop: automated tests plus one end-to-end demo command (event in, rule matched, notification out on both channels), runnable offline | `tests/`, `scripts/demo*` | 4 | todo |
+| M2 | OpenSpec spec and change proposal (one change, two at most) | `openspec/changes/add-world-alert-mvp/` | 3–4 | done: task groups 1–8 ticked; spec amended for D-025 and post-G3 drift (C-030); `validate --strict` valid |
+| M3 | Working MVP (Tier 0 F1–F7, D-018/D-019): users define alerts; events come in from at least one source (fixture/replay at minimum); matching; delivery via email **and** Slack through a shared channel interface; an admin view | `alerts/`, `worldalert/`, `templates/` | 4 | done: G3 passed with changes (R-015–R-020, C-026–C-027) |
+| M4 | Tests and a verification loop: automated tests plus one end-to-end demo command (event in, rule matched, notification out on both channels), runnable offline | `tests/`, `scripts/demo.sh`, `scripts/verify.sh` | 4 | done: 485 tests incl. `tests/blackbox/` (from the spec alone), property-based, multi-process; branch coverage 98%; mutation score 89.5%; `verify.sh` = definition of done (D-024, C-028–C-033) |
 | M5 | README: setup, run, demo, known limitations, "what I'd do next" (the level-up path from P3) | `README.md` | 5 | todo |
 
 ## Later / level-ups
@@ -68,5 +68,11 @@ Cut in phase 1 (designs get sketched in P3):
 - Multi-tenancy, public sign-up, email compliance (D-010, D-013 / A11)
 - Streaming/push ingestion instead of polling (D-013 / A5)
 - Cross-source event dedup (P2 §5)
+
+Found during the build:
+
+- Move email config from `EMAIL_BACKEND` to Django 6.1's `MAILERS` (pending deprecation, C-019)
+- Escape Slack mrkdwn (`& < >`, `<!channel>`) in event text once real feeds are added (R-020, C-026)
+- Duplicate-alert check is form-level only; add a DB constraint if alerts are ever created elsewhere (R-018, C-026)
 
 Level-up tiers L1–L10 (what each builds on, change needed, estimate): P3 §4. Highlights: L6 move to a worker + queue (A3) via the DB hand-off (D-017), L10 admin dashboard summary.

@@ -1,0 +1,32 @@
+____________ test_failed_delivery_from_dispatch_is_masked_in_admin _____________
+    def test_failed_delivery_from_dispatch_is_masked_in_admin(staff_client, m, pipeline, get_channel, monkeypatch,
+        """Scenario: Filter failed deliveries (error produced by a real dispatch is masked)."""
+                            lambda self, d, msg: (_ for _ in ()).throw(RuntimeError(f"failed POST {d}")))
+source usgs failed: WORLD_ALERT_USGS_URL must be an https URL
+WARNING  alerts.pipeline:pipeline.py:135 source usgs failed: WORLD_ALERT_USGS_URL must be an https URL
+______________________ test_three_failures_lead_to_failed ______________________
+    def test_three_failures_lead_to_failed(m, pipeline, mock_slack, make_user, make_alert, make_event,
+        """Scenario: Three failures lead to failed."""
+        for run, expected in ((1, "pending"), (2, "pending"), (3, "failed")):
+        """Scenario: Three failures lead to failed (no sleep or retry within a run)."""
+FAILED tests/blackbox/test_bb_admin_console.py::test_staff_user_allowed - dja...
+FAILED tests/blackbox/test_bb_admin_console.py::test_seed_creates_regular_user_ana
+FAILED tests/blackbox/test_bb_admin_console.py::test_failed_delivery_from_dispatch_is_masked_in_admin
+FAILED tests/blackbox/test_bb_event_ingestion.py::test_live_flag_switches_to_the_feed_url
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_dummy_third_channel_works_end_to_end
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_redirect_is_a_failure
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_error_text_never_contains_the_raw_destination
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_two_dispatch_runs_over_the_same_pending_row
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_sending_row_is_not_retried
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_successful_email_delivery
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_email_subject_format
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_successful_slack_delivery
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_dispatch_oldest_first
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_three_failures_lead_to_failed
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_dispatch_does_not_sleep
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_recovery_on_a_later_run
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_alert_deactivated_before_dispatch
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_user_deactivated_before_dispatch
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_reactivation_does_not_send_stale_notifications
+FAILED tests/blackbox/test_bb_notification_delivery.py::test_channel_removed_from_code
+20 failed, 142 passed, 1 warning in 8.67s

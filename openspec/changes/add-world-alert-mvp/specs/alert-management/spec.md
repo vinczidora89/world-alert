@@ -39,6 +39,10 @@ A user SHALL create an alert by choosing a category, a registered channel and on
 - **WHEN** user A submits the create form with an extra `user` field set to user B's id
 - **THEN** the created alert is owned by user A
 
+#### Scenario: Duplicate alert rejected
+- **WHEN** user A already has an alert with the same category, channel and destination and submits it again
+- **THEN** the form is shown again with an error and no second alert is created; the same destination for another category is allowed (R-018)
+
 ### Requirement: Turn my alert on or off
 A user SHALL switch one of their own alerts off and on again with a POST request; an alert that is off is never matched. Alerts are never deleted from the user UI, so delivery history is always kept. Toggling another user's alert SHALL return 404 and change nothing; a GET request SHALL NOT change anything.
 

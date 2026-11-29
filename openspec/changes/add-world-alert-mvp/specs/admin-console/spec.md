@@ -78,3 +78,18 @@ Staff SHALL be able to run ingest plus dispatch for selected sources from the so
 #### Scenario: Ingest now on fixtures
 - **WHEN** a staff user runs "ingest now" on the `usgs` source setting with the recorded fixture
 - **THEN** USGS events exist, the source's last run time is set, and a message with the created-event count is shown
+
+#### Scenario: View-only staff cannot run ingest now
+- **WHEN** a staff user who has only the view permission on source settings opens the source-setting list or posts the "ingest now" action
+- **THEN** the action is not offered and nothing is ingested or dispatched (C-029)
+
+### Requirement: Dev seed users
+The `seed` command SHALL create the `admin` superuser and the regular user `ana` (`ana@example.com`) idempotently. Outside DEBUG it SHALL refuse to run while either seed password is still a built-in dev default, so no deployment gets a superuser with a publicly known password (R-015).
+
+#### Scenario: Seed in development
+- **WHEN** `seed` runs twice with DEBUG on
+- **THEN** exactly the users `admin` (superuser, staff) and `ana` (not staff) exist
+
+#### Scenario: Seed refuses dev passwords outside DEBUG
+- **WHEN** `seed` runs with DEBUG off and no seed passwords set
+- **THEN** it fails with an error and creates no user

@@ -47,6 +47,10 @@ The USGS source SHALL read the recorded fixture file by default and SHALL fetch 
 - **WHEN** the live-fetch setting is enabled and ingest runs with the HTTP call stubbed
 - **THEN** the USGS source requests the configured feed URL and parses the stubbed response
 
+
+#### Scenario: Live feed URL scheme is restricted
+- **WHEN** the live flag is on and the feed URL is not `https` (e.g. `file:///etc/passwd` or `http://` to a non-loopback host)
+- **THEN** nothing is opened and the source fails with an error; `http` is accepted only for a loopback host (a local test feed)
 ### Requirement: Idempotent event storage
 Events SHALL be unique per `(source, external_id)`. Re-ingesting an unchanged item SHALL NOT create a new event or trigger matching again.
 
@@ -90,6 +94,25 @@ A failing source SHALL NOT stop ingestion of the other sources, whether it fails
 #### Scenario: Source fails partway through its items
 - **WHEN** a generator source yields one valid item and then raises an error, and ingest runs
 - **THEN** the valid item is stored, the error is recorded as that source's last error, its last run time is updated, and the remaining sources are still ingested
+
+### Requirement: Malformed item isolation
+A single item that cannot be normalised or stored SHALL be skipped without stopping the other items of the same source (D-025). Skipped items SHALL be counted in the ingest report, and the source's last error SHALL state how many items were skipped and the first error, masked. A fully valid run SHALL clear the last error.
+
+#### Scenario: One malformed item among valid ones
+- **WHEN** a USGS payload contains three features and the middle one has no `title`, and ingest runs
+- **THEN** the other two events are stored, the report counts 1 bad item for `usgs`, and the `usgs` last error mentions 1 skipped item
+
+#### Scenario: Malformed item in a fixture source
+- **WHEN** a fixture file contains an item with an unparseable timestamp between valid items
+- **THEN** the valid items are stored and the bad one is counted, not stored
+
+#### Scenario: Storing one item fails
+- **WHEN** storing one normalised item raises a database error
+- **THEN** the other items of that source are still stored and the failed one is counted as a bad item
+
+#### Scenario: Clean run clears the error
+- **WHEN** a source that had skipped items runs again with only valid items
+- **THEN** its last error is empty
 
 ### Requirement: Ingest command
 The system SHALL provide an `ingest` command that runs all enabled sources once (`--once`, the default) or repeatedly every N seconds (`--loop N`), followed by dispatch, and prints a report of events created, updated, notifications created and delivery outcomes.

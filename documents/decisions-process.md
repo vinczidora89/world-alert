@@ -151,3 +151,19 @@ Template:
 - Why: consistent with D-008 (no extra skills). The agents only need the files and `openspec validate`, and CLAUDE.md already defines the workflow. Telemetry is off because the project rules say no project details go to outside services without the user asking.
 - Revisit if: the coder struggles with the OpenSpec file format. Then add `--tools claude` for its templates.
 - Decided by: AI (minor), consistent with D-008
+
+## D-024 · Test hardening after G3, and a verify gate for "done"
+- Date: 2026-11-29 · Phase: 4 · Status: accepted
+- Context: after G3, the user asked for more time on testing: uncovered failure paths, boundaries and security gaps; other test types; independent black-box tests; then a verify script that defines "done". Branch coverage was already 96% (C-028), but every test was written by the agent that wrote the code.
+- Options and choices (all approved by the user):
+  - Gap tests for 12 found gaps (C-028): **yes**
+  - Mutation testing (mutmut): **yes, bounded**. One run on the core modules (masking, Slack validation, importance, dispatch, severity mappings). Every surviving mutant gets a test or a logged reason. Not in the verify script (too slow).
+  - Property-based tests (Hypothesis): **yes**, for the security boundaries (validator, masks) and the mappings
+  - A real multi-process concurrency test of the dispatch claim: **yes** (it had only been reasoned about: C-022, G3)
+  - ruff + bandit: **yes**, in the verify script
+  - Browser E2E (Playwright): **no**. The pages are server-rendered with no JS, the Django test client covers the HTTP behaviour, and the demo E2E test covers the whole pipeline.
+  - Black-box tests by an isolated agent: **yes**. The agent gets only the OpenSpec change and the brief, copied into an empty scratch directory. Its transcript is checked for reads of the repo. Its tests run unchanged against the implementation first, and each failure is triaged as spec ambiguity, code bug, or test error.
+  - `scripts/verify.sh`, and a CLAUDE.md rule that a task is finished only when it passes: **yes**, once the above is in
+- Why: coverage shows which lines ran, not whether their results are checked (mutation testing) or whether the tests share the implementer's blind spots (black-box). The security boundaries are where a missed case costs most (Hypothesis). The verify script turns "done" from a claim into a command.
+- Revisit if: the suite gets slow enough that the verify script is skipped. Then split it into a fast and a full mode.
+- Decided by: user (scope and every option); AI (proposed the options and recommendations)

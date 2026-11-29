@@ -1,0 +1,38 @@
+[
+  {
+    "id": "dis-001",
+    "kind": "storm",
+    "title": "Tropical storm watch for the southern coast",
+    "summary": "Low risk, monitoring.",
+    "url": "https://disasters.example.com/dis-001",
+    "at": "2026-11-29T05:00:00Z",
+    "alert_level": "green"
+  },
+  {
+    "id": "dis-002",
+    "kind": "flood",
+    "title": "River flood warning, lower basin",
+    "summary": "Water levels rising.",
+    "url": "https://disasters.example.com/dis-002",
+    "at": "2026-11-29T05:30:00Z",
+    "alert_level": "yellow"
+  },
+  {
+    "id": "dis-003",
+    "kind": "wildfire",
+    "title": "Wildfire threatens northern suburbs",
+    "summary": "Evacuation advised.",
+    "url": "https://disasters.example.com/dis-003",
+    "at": "2026-11-29T06:10:00Z",
+    "alert_level": "orange"
+  },
+  {
+    "id": "dis-004",
+    "kind": "flood",
+    "title": "Dam failure flooding downstream towns",
+    "summary": "Immediate evacuation ordered.",
+    "url": "https://disasters.example.com/dis-004",
+    "at": "2026-11-29T06:40:00Z",
+    "alert_level": "red"
+  }
+]
